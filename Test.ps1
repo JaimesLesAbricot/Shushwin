@@ -137,7 +137,13 @@ Test-Case 'Chaque fichier de core\ est chargé par Start.ps1' {
 }
 
 Test-Case 'Les .json se lisent' {
-    $bad = foreach ($f in ($tracked | Where-Object { $_ -like '*.json' })) { try { $null = Read-TestJson $f } catch { "$(& $rel $f) : $($_.Exception.Message)" } }
+    # lang\*.json : lu comme Import-WOLanguage (sensible à la casse : « Retour » et « retour » y sont deux clés).
+    Add-Type -AssemblyName System.Web.Extensions
+    $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer; $js.MaxJsonLength = 16MB
+    $bad = foreach ($f in ($tracked | Where-Object { $_ -like '*.json' })) {
+        try { if ($f -like '*\lang\*') { $null = $js.DeserializeObject([IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)) } else { $null = Read-TestJson $f } }
+        catch { "$(& $rel $f) : $($_.Exception.Message)" }
+    }
     Assert-Empty $bad 'JSON invalide :'
 }
 
