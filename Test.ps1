@@ -223,6 +223,28 @@ Test-Case 'Les garde-fous refusent VBS, Secure Boot, FACEIT et Defender' {
     Assert-Empty ($probes | Where-Object { -not (Test-WOForbidden $_) } | ForEach-Object { "$($_.type) $($_.path)$($_.name) accepté" }) 'garde-fous inopérants :'
 }
 
+# ---------------------------------------------------------------- Lecture rapide de l'état
+
+Group-Tests 'Lecture de l''état'
+
+Test-Case 'Tâches planifiées par COM : même résultat que Get-ScheduledTask' {
+    $absent = Get-WOTaskState '\Shushwin\Nexistepas\' 'Aucune'
+    Assert-True (-not $absent.exists -and -not $absent.enabled) 'une tâche absente est vue comme présente'
+    $ref = Get-ScheduledTask -TaskPath '\Microsoft\Windows\Defrag\' -TaskName 'ScheduledDefrag' -ErrorAction SilentlyContinue
+    if ($ref) {
+        $s = Get-WOTaskState '\Microsoft\Windows\Defrag\' 'ScheduledDefrag'
+        Assert-True ($s.exists -and $s.enabled -eq ($ref.State -ne 'Disabled')) "ScheduledDefrag : COM enabled=$($s.enabled), cmdlet State=$($ref.State)"
+    }
+}
+
+Test-Case 'Le cache des applis est vidé après usage' {
+    $script:WOSys = [pscustomobject]@{ IsAdmin = $false }
+    $c = Get-WOAppxCache
+    Assert-True ($c.Appx.Count -gt 0) 'aucune appli lue'
+    Assert-True ([object]::ReferenceEquals($c, (Get-WOAppxCache))) 'la liste est relue à chaque appel'
+    $script:WOAppxCache = $null
+}
+
 # ---------------------------------------------------------------- Purge
 
 Group-Tests 'Purge des sauvegardes'

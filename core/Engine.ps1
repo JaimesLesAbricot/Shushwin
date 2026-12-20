@@ -129,13 +129,31 @@ $script:WOHandlers['service'] = @{
     }
 }
 
-$script:WOHandlers['task'] = @{
-    Describe  = { param($a) "tâche $($a.path)$($a.name) -> désactivée" }
-    Get       = {
-        param($a)
-        $t = Get-ScheduledTask -TaskPath $a.path -TaskName $a.name -ErrorAction SilentlyContinue
+function Get-WOTaskState {
+    # État d'une tâche planifiée par l'interface COM du Planificateur : environ 1 ms par tâche,
+    # contre 400 ms pour Get-ScheduledTask. Repli sur Get-ScheduledTask si COM refuse l'accès.
+    param([string]$Path, [string]$Name)
+    try {
+        if (-not $script:WOTaskService) {
+            $svc = New-Object -ComObject Schedule.Service
+            $svc.Connect()
+            $script:WOTaskService = $svc
+        }
+        $folder = $Path.TrimEnd('\'); if (-not $folder) { $folder = '\' }
+        $t = $script:WOTaskService.GetFolder($folder).GetTask($Name)
+        return @{ exists = $true; enabled = [bool]$t.Enabled }
+    }
+    catch {
+        # 0x80070002 / 0x80070003 : tâche ou dossier absent.
+        if ($_.Exception.HResult -in -2147024894, -2147024893) { return @{ exists = $false; enabled = $false } }
+        $t = Get-ScheduledTask -TaskPath $Path -TaskName $Name -ErrorAction SilentlyContinue
         return @{ exists = [bool]$t; enabled = [bool]($t -and $t.State -ne 'Disabled') }
     }
+}
+
+$script:WOHandlers['task'] = @{
+    Describe  = { param($a) "tâche $($a.path)$($a.name) -> désactivée" }
+    Get       = { param($a) Get-WOTaskState $a.path $a.name }
     IsDesired = { param($a, $s) return (-not $s.enabled) }
     Apply     = { param($a) $null = Disable-ScheduledTask -TaskPath $a.path -TaskName $a.name -ErrorAction Stop }
     Restore   = {
@@ -144,24 +162,33 @@ $script:WOHandlers['task'] = @{
     }
 }
 
+function Get-WOAppxCache {
+    # Liste des applis lue une seule fois (environ 200 ms) au lieu d'une lecture par appli (100 ms chacune).
+    # En admin : tous les utilisateurs + paquets provisionnés ; sinon : utilisateur courant seulement.
+    # Vidée après chaque désinstallation et à la fin de chaque analyse ou exécution.
+    if (-not $script:WOAppxCache) {
+        if ($script:WOSys.IsAdmin) {
+            $script:WOAppxCache = @{
+                Appx = @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)
+                Prov = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue)
+            }
+        }
+        else { $script:WOAppxCache = @{ Appx = @(Get-AppxPackage -ErrorAction SilentlyContinue); Prov = @() } }
+    }
+    return $script:WOAppxCache
+}
+
 $script:WOHandlers['appx'] = @{
     Describe  = { param($a) "désinstaller l'appli $($a.name) (tous les utilisateurs + nouveaux comptes)" }
     Get       = {
         param($a)
         $state = @{ installed = $false; provisioned = $false; families = @(); fullNames = @() }
-        $pk = @()
-        $cache = $script:WOScanCache
-        if ($cache) { $pk = @($cache.Appx | Where-Object { $_.Name -like $a.name }) }
-        elseif ($script:WOSys.IsAdmin) { $pk = @(Get-AppxPackage -AllUsers -Name $a.name -ErrorAction SilentlyContinue) }
-        else { $pk = @(Get-AppxPackage -Name $a.name -ErrorAction SilentlyContinue) }
+        $cache = Get-WOAppxCache
+        $pk = @($cache.Appx | Where-Object { $_.Name -like $a.name })
         $state.installed = ($pk.Count -gt 0)
         $state.families = @($pk | ForEach-Object { $_.PackageFamilyName } | Sort-Object -Unique)
         $state.fullNames = @($pk | ForEach-Object { $_.PackageFullName })
-        if ($cache) { $state.provisioned = (@($cache.Prov | Where-Object { $_.DisplayName -eq $a.name }).Count -gt 0) }
-        elseif ($script:WOSys.IsAdmin) {
-            $prov = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq $a.name })
-            $state.provisioned = ($prov.Count -gt 0)
-        }
+        $state.provisioned = (@($cache.Prov | Where-Object { $_.DisplayName -eq $a.name }).Count -gt 0)
         return $state
     }
     IsDesired = { param($a, $s) return (-not $s.installed -and -not $s.provisioned) }
@@ -176,6 +203,7 @@ $script:WOHandlers['appx'] = @{
             try { $null = Remove-AppxProvisionedPackage -Online -PackageName $p.PackageName -AllUsers -ErrorAction Stop }
             catch { $errors += $_.Exception.Message }
         }
+        $script:WOAppxCache = $null
         if ($errors.Count) { throw ($errors -join ' | ') }
     }
     Restore   = {
@@ -221,6 +249,7 @@ function Save-WOState {
 function Invoke-WOTweaks {
     param([object[]]$Tweaks)
     $state = New-Object System.Collections.ArrayList
+    $script:WOAppxCache = $null
     $mode = if ($script:WO.DryRun) { 'Simulation, rien n''est modifié' } else { 'Application' }
     Write-WOLog "$mode : $($Tweaks.Count) réglage(s)" TITLE
 
@@ -280,6 +309,7 @@ function Invoke-WOTweaks {
             }
         }
     }
+    $script:WOAppxCache = $null
 }
 
 function Get-WOTweakStatus {
@@ -315,15 +345,10 @@ function Get-WOTweakStatus {
 
 function Get-WOStatusScan {
     # Évalue une liste de réglages, avec une barre de progression.
-    # La liste des applis installées est lue une seule fois (sinon plusieurs secondes par appli).
+    # La liste des applis installées est lue une seule fois (Get-WOAppxCache).
     param([object[]]$Tweaks)
-    if ($script:WOSys.IsAdmin) {
-        $script:WOScanCache = @{
-            Appx = @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)
-            Prov = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue)
-        }
-    }
-    $list = @()
+    $script:WOAppxCache = $null
+    $list = New-Object System.Collections.ArrayList
     # Analyse silencieuse : pas d'avertissement « profil Default non monté » à l'écran.
     $warned = $script:WOWarnedDefault
     $script:WOWarnedDefault = $true
@@ -331,16 +356,16 @@ function Get-WOStatusScan {
         for ($i = 0; $i -lt $Tweaks.Count; $i++) {
             $t = $Tweaks[$i]
             Show-WOScanProgress $i $Tweaks.Count $t
-            $list += Get-WOTweakStatus $t
+            [void]$list.Add((Get-WOTweakStatus $t))
         }
     }
     finally {
         Show-WOScanProgress -Done
-        $script:WOScanCache = $null
+        $script:WOAppxCache = $null
         $script:WOWarnedDefault = $warned
         Dismount-WODefaultHive
     }
-    return $list
+    return @($list)
 }
 
 function Invoke-WORollback {

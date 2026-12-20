@@ -23,7 +23,8 @@ function Get-WOSteamLibraries {
 
 function Get-WOSystemInfo {
     $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    # Propriétés ciblées : la classe complète prend environ 1 s (calcul de la charge processeur).
+    $cpu = Get-CimInstance Win32_Processor -Property Name, Manufacturer, NumberOfCores | Select-Object -First 1
     $gpus = @(Get-CimInstance Win32_VideoController)
     $chassis = @((Get-CimInstance Win32_SystemEnclosure).ChassisTypes)
     $battery = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
