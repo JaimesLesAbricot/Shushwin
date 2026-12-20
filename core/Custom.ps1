@@ -9,6 +9,7 @@ $script:WOCustom = @{}
 # aussi (Haute performance : jamais ; Utilisation normale : écran 5 min, veille 15 min) : PERF-01 les reporte.
 $script:WOPowerTimeouts = @(@('SUB_VIDEO', 'VIDEOIDLE'), @('SUB_SLEEP', 'STANDBYIDLE'))
 $script:WOBalancedGuid = '381b4222-f694-41f0-9685-ff5bb260df2e'
+$script:WOHighPerfGuid = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
 
 function Get-WOPowerTimeouts {
     # Délais d'un plan, en secondes, sur secteur (ac) et sur batterie (dc) : les deux derniers 0x........ de powercfg /q.
@@ -34,35 +35,66 @@ function Set-WOPowerTimeouts {
     }
 }
 
-$script:WOCustom['PowerPlanBalanced'] = @{
-    Describe  = { param($a) 'plan d''alimentation actif -> Utilisation normale (Balanced), délais d''écran et de veille du plan actuel gardés' }
-    Get       = {
-        param($a)
-        $o = (& powercfg.exe /getactivescheme) -join ' '
-        $guid = [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
-        $s = @{ guid = $guid }
-        # Délais d'origine du plan Utilisation normale, pour l'annulation (seulement s'il va être activé).
-        if ($guid -ne $script:WOBalancedGuid) { try { $s.balanced = Get-WOPowerTimeouts $script:WOBalancedGuid } catch { } }
-        return $s
-    }
-    IsDesired = { param($a, $s) return ($s.guid -eq $script:WOBalancedGuid) }
-    Apply     = {
-        param($a)
-        $o = (& powercfg.exe /getactivescheme) -join ' '
-        $from = [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
-        $keep = $null
-        try { $keep = Get-WOPowerTimeouts $from } catch { Write-WOLog "  délais du plan actuel illisibles : ceux d'Utilisation normale s'appliqueront" WARN }
-        if ($keep) { Set-WOPowerTimeouts $script:WOBalancedGuid $keep }
-        $null = & powercfg.exe /setactive $script:WOBalancedGuid
-        if ($LASTEXITCODE -ne 0) { throw "powercfg a échoué (code $LASTEXITCODE)" }
-    }
-    Restore   = {
-        param($a, $s)
-        # Anciennes sauvegardes (avant le report des délais) : pas de « balanced », seul le plan est remis.
-        if ($s.balanced) { Set-WOPowerTimeouts $script:WOBalancedGuid $s.balanced }
-        if ($s.guid) { $null = & powercfg.exe /setactive $s.guid }
+function Get-WOActiveScheme {
+    $o = (& powercfg.exe /getactivescheme) -join ' '
+    return [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
+}
+
+function Test-WOSchemeExists {
+    param([string]$Guid)
+    $null = & powercfg.exe /q $Guid SUB_SLEEP STANDBYIDLE
+    return ($LASTEXITCODE -eq 0)
+}
+
+function New-WOPowerPlanScript {
+    # Script « activer tel plan » : les délais d'écran et de veille du plan actuel sont reportés sur le plan visé,
+    # ses délais d'origine sont gardés dans l'état pour l'annulation. Plan absent (masqué par Windows sur
+    # certains PC) : recréé depuis le modèle de Windows avec le même identifiant.
+    param([string]$Guid, [string]$Label)
+    return @{
+        Guid      = $Guid
+        Describe  = [scriptblock]::Create("param(`$a) 'plan d''alimentation actif -> $Label, délais d''écran et de veille du plan actuel gardés'")
+        Get       = {
+            param($a)
+            $target = $script:WOCustom[$a.name].Guid
+            $s = @{ guid = (Get-WOActiveScheme) }
+            if ($s.guid -ne $target) {
+                $s.created = -not (Test-WOSchemeExists $target)
+                if (-not $s.created) { try { $s.target = Get-WOPowerTimeouts $target } catch { } }
+            }
+            return $s
+        }
+        IsDesired = { param($a, $s) return ($s.guid -eq $script:WOCustom[$a.name].Guid) }
+        Apply     = {
+            param($a)
+            $target = $script:WOCustom[$a.name].Guid
+            $from = Get-WOActiveScheme
+            if (-not (Test-WOSchemeExists $target)) {
+                $null = & powercfg.exe /duplicatescheme $target $target
+                if ($LASTEXITCODE -ne 0) { throw 'plan introuvable sur ce PC et impossible à recréer (PC en veille moderne ?)' }
+            }
+            $keep = $null
+            try { $keep = Get-WOPowerTimeouts $from } catch { Write-WOLog '  délais du plan actuel illisibles : ceux du nouveau plan s''appliqueront' WARN }
+            if ($keep) { Set-WOPowerTimeouts $target $keep }
+            $null = & powercfg.exe /setactive $target
+            if ($LASTEXITCODE -ne 0) { throw "powercfg a échoué (code $LASTEXITCODE)" }
+        }
+        Restore   = {
+            param($a, $s)
+            $target = $script:WOCustom[$a.name].Guid
+            # Anciennes sauvegardes (avant le report des délais) : seul le plan est remis.
+            if ($s.target) { Set-WOPowerTimeouts $target $s.target }
+            if ($s.balanced) { Set-WOPowerTimeouts $target $s.balanced }
+            if ($s.guid) { $null = & powercfg.exe /setactive $s.guid }
+            if ($s.created -and $s.guid -ne $target) { $null = & powercfg.exe /delete $target }
+        }
     }
 }
+
+# PERF-01 active Haute performance (choix de l'utilisateur le 2026-12-20). PowerPlanBalanced reste pour annuler
+# les applications faites avant ce changement.
+$script:WOCustom['PowerPlanHighPerf'] = New-WOPowerPlanScript $script:WOHighPerfGuid 'Haute performance'
+$script:WOCustom['PowerPlanBalanced'] = New-WOPowerPlanScript $script:WOBalancedGuid 'Utilisation normale (Balanced)'
 
 $script:WOCustom['Hibernation'] = @{
     Describe  = { param($a) 'hibernation désactivée (libère hiberfil.sys)' }

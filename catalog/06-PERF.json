@@ -3,8 +3,8 @@
   "title": "Performance et jeu",
   "tweaks": [
     {
-      "id": "PERF-01", "title": "Plan d'alimentation Utilisation normale", "risk": "vert", "reversible": "oui",
-      "actions": [ { "type": "script", "name": "PowerPlanBalanced" } ]
+      "id": "PERF-01", "title": "Plan d'alimentation Haute performance", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "script", "name": "PowerPlanHighPerf" } ]
     },
     {
       "id": "PERF-02", "title": "Mode Jeu activé", "risk": "vert", "reversible": "oui",
