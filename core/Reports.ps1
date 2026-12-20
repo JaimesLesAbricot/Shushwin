@@ -338,7 +338,7 @@ $script:WOCustom['ReportLargeFolders'] = @{
         if (-not $top.Count) { Write-WOItem "Gros dossiers sur $sys" 'aucun au-delà de 500 Mo' OK; return }
         Write-WOItem "Gros dossiers sur $sys" "$($top.Count) au-delà de 500 Mo (les plus lourds d'abord)" INFO
         foreach ($i in $top) {
-            $adv = switch -Wildcard ($i.Label) { 'Windows.old' { 'CLEAN-08 la supprime' } 'Cache Windows Update' { 'CLEAN-02 le vide' } 'Fichiers temporaires' { 'CLEAN-01 les vide' } default { '' } }
+            $adv = switch -Wildcard ($i.Label) { 'Windows.old' { 'gardé volontairement : permet de revenir à la version précédente de Windows' } 'Cache Windows Update' { 'CLEAN-02 le vide' } 'Fichiers temporaires' { 'CLEAN-01 les vide' } default { '' } }
             Write-WOItem $i.Label (Format-WOSize $i.Size) INFO $adv -Sub
         }
     }

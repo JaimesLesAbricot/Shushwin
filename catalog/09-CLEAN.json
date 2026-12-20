@@ -37,10 +37,6 @@
       "actions": [ { "type": "script", "name": "CleanDeliveryOptimization" } ]
     },
     {
-      "id": "CLEAN-08", "note": "nettoyage : on ne peut plus revenir à la version précédente de Windows", "title": "Ancienne installation de Windows (Windows.old)", "risk": "orange", "reversible": "non",
-      "actions": [ { "type": "script", "name": "CleanWindowsOld" } ]
-    },
-    {
       "id": "CLEAN-09", "note": "nettoyage : la version la plus récente de chaque pilote est gardée, et Windows refuse de retirer un pilote en service", "title": "Anciennes versions de pilotes", "risk": "orange", "reversible": "non",
       "actions": [ { "type": "script", "name": "CleanOldDrivers" } ]
     },

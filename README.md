@@ -8,7 +8,7 @@ Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'ant
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
 ![FACEIT compatible](https://img.shields.io/badge/FACEIT-compatible-FF5500?style=for-the-badge&logo=faceit&logoColor=white)
-![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-C792EA?style=for-the-badge)
+![Version 1.1.1](https://img.shields.io/badge/version-1.1.1-C792EA?style=for-the-badge)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-2EA44F?style=for-the-badge)
 
 [Installer](#installation) · [Le menu](#menu) · [Ce qui est optimisé](#reglages) · [Sécurité](#securite) · [Tests](#tests) · [Ligne de commande](#cli)
@@ -111,7 +111,7 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 
 ## 🧩 Ce qui est optimisé
 
-138 réglages répartis en 13 modules. 🟢 **vert** : sans risque connu · 🟠 **orange** : contrepartie à connaître, expliquée dans le bilan.
+137 réglages répartis en 13 modules. 🟢 **vert** : sans risque connu · 🟠 **orange** : contrepartie à connaître, expliquée dans le bilan.
 
 | Module | Contenu | 🟢 | 🟠 |
 |---|---|:---:|:---:|
@@ -123,7 +123,7 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 | `PERF` | Performance et jeu | 16 | 2 |
 | `UI` | Interface et Explorateur (menu clic droit complet, raccourcis d'accessibilité…) | 17 | – |
 | `NET` | Réseau (économie d'énergie, DNS chiffré, WPAD) | 4 | 1 |
-| `CLEAN` | Nettoyage disque (vidages mémoire, journaux, Windows.old, anciens pilotes, stockage réservé) | 7 | 4 |
+| `CLEAN` | Nettoyage disque (vidages mémoire, journaux, anciens pilotes, stockage réservé ; Windows.old toujours gardé) | 7 | 3 |
 | `DRV` | Pilotes et BIOS (rapports) | 4 | – |
 | `TIER` | Logiciels tiers et rapport démarrage | 4 | – |
 | `TEL` | Télémétrie de Firefox, Office et VS Code | 3 | – |

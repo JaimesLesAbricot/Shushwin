@@ -504,27 +504,6 @@ $script:WOCustom['CleanDeliveryOptimization'] = @{
     Apply     = { param($a) Delete-DeliveryOptimizationCache -Force -ErrorAction Stop }
 }
 
-$script:WOCustom['CleanWindowsOld'] = @{
-    # Passe par le Nettoyage de disque de Windows (gestionnaire « Previous Installations ») : il sait retirer
-    # les droits et les liens de Windows.old proprement, sans takeown à la main.
-    Folder    = { Join-Path $env:SystemDrive 'Windows.old' }
-    Describe  = { param($a) 'ancienne installation de Windows (Windows.old) supprimée' }
-    Get       = { param($a) return @{ exists = (Test-Path -LiteralPath (& $script:WOCustom['CleanWindowsOld'].Folder)) } }
-    IsDesired = { param($a, $s) return (-not $s.exists) }
-    Apply     = {
-        param($a)
-        $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\Previous Installations'
-        if (-not (Test-Path -LiteralPath $key)) { throw 'gestionnaire « Previous Installations » du Nettoyage de disque introuvable' }
-        Set-WORegValue $key 'StateFlags0777' 'DWord' 2
-        try {
-            Write-WOLog '  Nettoyage de disque en cours, cela peut prendre plusieurs minutes...' INFO
-            $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\cleanmgr.exe') -ArgumentList '/sagerun:777' -Wait -PassThru -WindowStyle Hidden
-        }
-        finally { Remove-WORegValue $key 'StateFlags0777' }
-        if (Test-Path -LiteralPath (& $script:WOCustom['CleanWindowsOld'].Folder)) { throw "Windows.old est toujours là (cleanmgr, code $($p.ExitCode))" }
-    }
-}
-
 function Get-WOOldDrivers {
     # Pilotes tiers du magasin de pilotes en plusieurs versions : toutes sauf la plus récente.
     # Regroupés par fichier .inf d'origine, fournisseur et classe.
