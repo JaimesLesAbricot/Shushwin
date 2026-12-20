@@ -263,6 +263,27 @@ Test-Case 'Le cache des applis est vidé après usage' {
     $script:WOAppxCache = $null
 }
 
+Test-Case 'PERF-01 : délais d''écran et de veille lus puis écrits sur un plan jetable' {
+    # Copie du plan Utilisation normale, jamais activée, supprimée ensuite : le plan actif n'est pas touché.
+    $o = (& powercfg.exe /duplicatescheme $script:WOBalancedGuid) -join ' '
+    $guid = [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
+    Assert-True ([bool]$guid) 'copie du plan impossible'
+    try {
+        $want = @{ VIDEOIDLE = @{ ac = 0; dc = 420 }; STANDBYIDLE = @{ ac = 0; dc = 1260 } }
+        Set-WOPowerTimeouts $guid $want
+        $got = Get-WOPowerTimeouts $guid
+        foreach ($k in $want.Keys) {
+            Assert-True ($got[$k].ac -eq $want[$k].ac -and $got[$k].dc -eq $want[$k].dc) "$k : lu $($got[$k].ac)/$($got[$k].dc)"
+        }
+        # Après passage par state.json, l'état est un objet et non plus une table : l'écriture doit suivre.
+        $json = ($want | ConvertTo-Json -Depth 4 | ConvertFrom-Json)
+        $json.VIDEOIDLE.ac = 900
+        Set-WOPowerTimeouts $guid $json
+        Assert-True ((Get-WOPowerTimeouts $guid).VIDEOIDLE.ac -eq 900) 'écriture depuis un état relu en JSON'
+    }
+    finally { $null = & powercfg.exe /delete $guid }
+}
+
 # ---------------------------------------------------------------- Vérification (écran V)
 
 Group-Tests 'Vérification (écran V)'

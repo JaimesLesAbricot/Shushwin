@@ -5,20 +5,63 @@ $script:WOCustom = @{}
 
 # ================================================================ Performance
 
+# Délais d'extinction de l'écran et de mise en veille : propres à chaque plan. Changer de plan les changerait
+# aussi (Haute performance : jamais ; Utilisation normale : écran 5 min, veille 15 min) : PERF-01 les reporte.
+$script:WOPowerTimeouts = @(@('SUB_VIDEO', 'VIDEOIDLE'), @('SUB_SLEEP', 'STANDBYIDLE'))
+$script:WOBalancedGuid = '381b4222-f694-41f0-9685-ff5bb260df2e'
+
+function Get-WOPowerTimeouts {
+    # Délais d'un plan, en secondes, sur secteur (ac) et sur batterie (dc) : les deux derniers 0x........ de powercfg /q.
+    param([string]$Scheme)
+    $out = @{}
+    foreach ($t in $script:WOPowerTimeouts) {
+        $q = (& powercfg.exe /q $Scheme $t[0] $t[1]) -join "`n"
+        if ($LASTEXITCODE -ne 0) { throw "délai $($t[1]) illisible" }
+        $hex = @([regex]::Matches($q, '0x([0-9a-fA-F]{8})') | ForEach-Object { $_.Groups[1].Value })
+        if ($hex.Count -lt 2) { throw "délai $($t[1]) illisible" }
+        $out[$t[1]] = @{ ac = [Convert]::ToInt32($hex[-2], 16); dc = [Convert]::ToInt32($hex[-1], 16) }
+    }
+    return $out
+}
+
+function Set-WOPowerTimeouts {
+    param([string]$Scheme, $Timeouts)
+    foreach ($t in $script:WOPowerTimeouts) {
+        $v = $Timeouts.($t[1])
+        if ($null -eq $v) { continue }
+        $null = & powercfg.exe /setacvalueindex $Scheme $t[0] $t[1] ([int]$v.ac)
+        $null = & powercfg.exe /setdcvalueindex $Scheme $t[0] $t[1] ([int]$v.dc)
+    }
+}
+
 $script:WOCustom['PowerPlanBalanced'] = @{
-    Describe  = { param($a) 'plan d''alimentation actif -> Utilisation normale (Balanced)' }
+    Describe  = { param($a) 'plan d''alimentation actif -> Utilisation normale (Balanced), délais d''écran et de veille du plan actuel gardés' }
     Get       = {
         param($a)
         $o = (& powercfg.exe /getactivescheme) -join ' '
-        return @{ guid = [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value }
+        $guid = [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
+        $s = @{ guid = $guid }
+        # Délais d'origine du plan Utilisation normale, pour l'annulation (seulement s'il va être activé).
+        if ($guid -ne $script:WOBalancedGuid) { try { $s.balanced = Get-WOPowerTimeouts $script:WOBalancedGuid } catch { } }
+        return $s
     }
-    IsDesired = { param($a, $s) return ($s.guid -eq '381b4222-f694-41f0-9685-ff5bb260df2e') }
+    IsDesired = { param($a, $s) return ($s.guid -eq $script:WOBalancedGuid) }
     Apply     = {
         param($a)
-        $null = & powercfg.exe /setactive 381b4222-f694-41f0-9685-ff5bb260df2e
+        $o = (& powercfg.exe /getactivescheme) -join ' '
+        $from = [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
+        $keep = $null
+        try { $keep = Get-WOPowerTimeouts $from } catch { Write-WOLog "  délais du plan actuel illisibles : ceux d'Utilisation normale s'appliqueront" WARN }
+        if ($keep) { Set-WOPowerTimeouts $script:WOBalancedGuid $keep }
+        $null = & powercfg.exe /setactive $script:WOBalancedGuid
         if ($LASTEXITCODE -ne 0) { throw "powercfg a échoué (code $LASTEXITCODE)" }
     }
-    Restore   = { param($a, $s) if ($s.guid) { $null = & powercfg.exe /setactive $s.guid } }
+    Restore   = {
+        param($a, $s)
+        # Anciennes sauvegardes (avant le report des délais) : pas de « balanced », seul le plan est remis.
+        if ($s.balanced) { Set-WOPowerTimeouts $script:WOBalancedGuid $s.balanced }
+        if ($s.guid) { $null = & powercfg.exe /setactive $s.guid }
+    }
 }
 
 $script:WOCustom['Hibernation'] = @{
