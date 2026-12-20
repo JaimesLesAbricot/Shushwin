@@ -1,4 +1,4 @@
-﻿# WinOptimize - style console : couleurs 24 bits (séquences VT), dégradés, cadres et barres.
+﻿# Shushwin - style console : couleurs 24 bits (séquences VT), dégradés, cadres et barres.
 # Sans VT (sortie redirigée, vieille console), tout retombe sur du texte simple.
 
 $script:WOVT = $false

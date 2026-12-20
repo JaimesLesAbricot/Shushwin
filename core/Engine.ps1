@@ -1,4 +1,4 @@
-﻿# WinOptimize - moteur : lecture de l'état, application, simulation, sauvegarde et annulation.
+﻿# Shushwin - moteur : lecture de l'état, application, simulation, sauvegarde et annulation.
 
 function Expand-WOValue {
     param($Value)
@@ -373,7 +373,7 @@ function Invoke-WORollback {
 }
 
 function New-WORestorePoint {
-    $desc = "WinOptimize $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+    $desc = "Shushwin $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
     $srKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
     $freq = Get-WORegState $srKey 'SystemRestorePointCreationFrequency'
     try {
@@ -407,7 +407,7 @@ function New-WORestorePoint {
 
 function New-WORollbackScript {
     $content = @'
-# Annule les modifications enregistrées dans ce dossier (généré par WinOptimize).
+# Annule les modifications enregistrées dans ce dossier (généré par Shushwin).
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $start = Join-Path $root 'Start.ps1'
 if (-not (Test-Path -LiteralPath $start)) { $start = '__ROOT__\Start.ps1' }

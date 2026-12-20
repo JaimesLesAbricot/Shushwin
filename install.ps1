@@ -1,5 +1,5 @@
-﻿# WinOptimize - installation et mise à jour depuis le dépôt GitHub (privé).
-# Installe dans %LOCALAPPDATA%\WinOptimize, garde le dossier backups\ lors d'une mise à jour,
+﻿# Shushwin - installation et mise à jour depuis le dépôt GitHub (privé).
+# Installe dans %LOCALAPPDATA%\Shushwin, garde le dossier backups\ lors d'une mise à jour,
 # crée un raccourci sur le Bureau et lance le menu. Aucun droit administrateur requis
 # (sauf l'installation de GitHub CLI si elle manque, faite par winget).
 #
@@ -9,9 +9,9 @@
 [CmdletBinding()]
 param(
     [string]$Owner = 'JaimesLesAbricot',
-    [string]$Repo = 'WinOptimize',
+    [string]$Repo = 'Shushwin',
     [string]$Branch = 'main',
-    [string]$Dest = (Join-Path $env:LOCALAPPDATA 'WinOptimize'),
+    [string]$Dest = (Join-Path $env:LOCALAPPDATA 'Shushwin'),
     [switch]$NoShortcut,
     [switch]$NoLaunch
 )
@@ -29,7 +29,7 @@ function Stop-Install([string]$Text) {
 }
 
 Write-Host ''
-Write-Host '  WinOptimize - installation' -ForegroundColor Magenta
+Write-Host '  Shushwin - installation' -ForegroundColor Magenta
 Write-Host ''
 
 # ---------------------------------------------------------------- GitHub CLI
@@ -62,11 +62,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 $token = (& $gh auth token --hostname github.com | Out-String).Trim()
 if (-not $token) { Stop-Install 'impossible de lire le jeton GitHub (gh auth token).' }
-$headers = @{ Authorization = "Bearer $token"; 'User-Agent' = 'WinOptimize-install'; Accept = 'application/vnd.github+json' }
+$headers = @{ Authorization = "Bearer $token"; 'User-Agent' = 'Shushwin-install'; Accept = 'application/vnd.github+json' }
 
 # ---------------------------------------------------------------- Téléchargement
 
-$work = Join-Path $env:TEMP ('WinOptimize-install-' + [guid]::NewGuid().ToString('N'))
+$work = Join-Path $env:TEMP ('Shushwin-install-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $work
 try {
     Write-Step "Téléchargement de $Owner/$Repo ($Branch)"
@@ -84,7 +84,7 @@ try {
     # ------------------------------------------------------------ Copie (backups\ conservé)
 
     $Dest = [IO.Path]::GetFullPath($Dest.TrimEnd('\', '.') )
-    if ((Split-Path $Dest -Leaf) -ne 'WinOptimize') { Stop-Install "le dossier d'installation doit s'appeler WinOptimize ($Dest)." }
+    if ((Split-Path $Dest -Leaf) -ne 'Shushwin') { Stop-Install "le dossier d'installation doit s'appeler Shushwin ($Dest)." }
     if (Test-Path -LiteralPath (Join-Path $Dest '.git')) { Stop-Install "$Dest est un dépôt git (copie de développement) : mets-le à jour avec git pull, pas avec l'installateur." }
     $update = Test-Path -LiteralPath (Join-Path $Dest 'Start.ps1')
     Write-Step $(if ($update) { "Mise à jour de $Dest (sauvegardes conservées)" } else { "Installation dans $Dest" })
@@ -101,20 +101,20 @@ finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyCo
 # ---------------------------------------------------------------- Raccourci et lancement
 
 if (-not $NoShortcut) {
-    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'WinOptimize.lnk'
+    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Shushwin.lnk'
     $sh = New-Object -ComObject WScript.Shell
     $s = $sh.CreateShortcut($lnk)
-    $s.TargetPath = Join-Path $Dest 'WinOptimize.cmd'
+    $s.TargetPath = Join-Path $Dest 'Shushwin.cmd'
     $s.WorkingDirectory = $Dest
     $s.IconLocation = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe,0"
-    $s.Description = 'WinOptimize : optimisation de Windows 11'
+    $s.Description = 'Shushwin : optimisation de Windows 11'
     $s.Save()
     Write-Step "Raccourci créé : $lnk"
 }
 
 Write-Host ''
-Write-Host "  WinOptimize est prêt (version $commit)." -ForegroundColor Green
+Write-Host "  Shushwin est prêt (version $commit)." -ForegroundColor Green
 Write-Host '  Mise à jour plus tard : Update.cmd dans le dossier d''installation.' -ForegroundColor DarkGray
 Write-Host ''
 
-if (-not $NoLaunch) { Start-Process -FilePath (Join-Path $Dest 'WinOptimize.cmd') -WorkingDirectory $Dest }
+if (-not $NoLaunch) { Start-Process -FilePath (Join-Path $Dest 'Shushwin.cmd') -WorkingDirectory $Dest }

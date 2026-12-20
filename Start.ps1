@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    WinOptimize : optimisation de Windows 11 par profils, avec simulation, sauvegarde et annulation.
+    Shushwin : optimisation de Windows 11 par profils, avec simulation, sauvegarde et annulation.
 
 .DESCRIPTION
     Sans paramètre : menu interactif.
@@ -12,6 +12,7 @@
       .\Start.ps1 -Apps -AppCategory Jeu -DryRun           Applis winget de la catégorie Jeu
       .\Start.ps1 -Rollback .\backups\20261219-153000      Annulation d'une exécution
       .\Start.ps1 -Check                                   État des optimisations : en place, défaites, jamais appliquées
+      .\Start.ps1 -Purge -Keep 3 -DryRun                   Vieux journaux qui seraient supprimés (sans -DryRun : suppression)
 #>
 [CmdletBinding()]
 param(
@@ -29,6 +30,9 @@ param(
     [switch]$NoRestorePoint,
     [switch]$FromMenu,
     [switch]$Check,
+    [switch]$Purge,
+    [ValidateRange(0, 1000)]
+    [int]$Keep = 3,
     [switch]$Elevated
 )
 
@@ -62,17 +66,17 @@ function Get-WORelaunchArgs {
 
 $winPs = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$menuMode = -not ($Profil -or $Module.Count -or $Id.Count -or $Report -or $Apps -or $Rollback -or $Check)
-$readOnly = $menuMode -or $DryRun -or $Report -or $Check
+$menuMode = -not ($Profil -or $Module.Count -or $Id.Count -or $Report -or $Apps -or $Rollback -or $Check -or $Purge)
+$readOnly = $menuMode -or $DryRun -or $Report -or $Check -or $Purge
 
 if ($PSVersionTable.PSEdition -ne 'Desktop') {
-    Write-Host 'WinOptimize doit tourner sous Windows PowerShell 5.1 : relance...' -ForegroundColor Yellow
+    Write-Host 'Shushwin doit tourner sous Windows PowerShell 5.1 : relance...' -ForegroundColor Yellow
     $verb = if ($isAdmin -or $readOnly) { 'Open' } else { 'RunAs' }
     Start-Process -FilePath $winPs -ArgumentList (Get-WORelaunchArgs) -Verb $verb
     exit
 }
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
-    Write-Host "Mode de langage restreint ($($ExecutionContext.SessionState.LanguageMode)) : WinOptimize ne peut pas fonctionner ici." -ForegroundColor Red
+    Write-Host "Mode de langage restreint ($($ExecutionContext.SessionState.LanguageMode)) : Shushwin ne peut pas fonctionner ici." -ForegroundColor Red
     exit 1
 }
 if (-not $isAdmin -and -not $readOnly) {
@@ -167,7 +171,7 @@ function Start-WORun {
     if ($Tweaks.Count -eq 0) { Write-Host '  Aucun réglage sélectionné.' -ForegroundColor Yellow; return }
     $script:WO.DryRun = $Simulate
     New-WOSession $(if ($Simulate) { 'simulation' } else { 'application' })
-    Write-WOLog "WinOptimize - $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly:$FromMenu
+    Write-WOLog "Shushwin - $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly:$FromMenu
     Show-WOSystemSummary -FileOnly:$FromMenu
     Write-WOLog 'Garde-fous :' TITLE -FileOnly:$FromMenu
     $checks = Get-WOGuardChecks
@@ -222,8 +226,8 @@ function Start-WOReport {
     param([switch]$Screen)
     $script:WO.DryRun = $true
     New-WOSession 'rapport'
-    if (-not $Screen) { Write-WOLog "WinOptimize - rapport du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE }
-    else { Write-WOLog "WinOptimize - rapport du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly }
+    if (-not $Screen) { Write-WOLog "Shushwin - rapport du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE }
+    else { Write-WOLog "Shushwin - rapport du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly }
     $plan = @(
         @{ Title = 'Machine'; Reports = @('ReportMachine') },
         @{ Title = 'FACEIT et garde-fous'; Reports = @('__guard') },
@@ -287,7 +291,7 @@ function Start-WOCheck {
     # Vérification en ligne de commande (lecture seule) ; le menu a son propre écran (touche V).
     $script:WO.DryRun = $true
     New-WOSession 'verification'
-    Write-WOLog "WinOptimize - vérification du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE
+    Write-WOLog "Shushwin - vérification du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE
     $statuses = @(Get-WOStatusScan (Get-WOCheckTweaks (Get-WOCatalog)))
     $r = Save-WOCheckResult $statuses
     $c = Get-WOCounts $statuses
@@ -343,10 +347,24 @@ function Start-WORollbackSession {
     Write-WOLog 'Redémarre pour terminer l''annulation.' WARN
 }
 
+function Start-WOPurge {
+    # Purge des vieux journaux en ligne de commande (pas de dossier de session : rien à journaliser).
+    param([int]$KeepCount, [bool]$Simulate)
+    $plan = @(Get-WOPurgePlan @(Get-WOBackupInventory) $KeepCount)
+    $size = Format-WOSize ([int64](($plan | Measure-Object Size -Sum).Sum))
+    if (-not $plan.Count) { Write-Host "  Rien à purger (les $KeepCount plus récents de chaque type sont gardés)."; return }
+    foreach ($p in $plan) { Write-Host ('  {0}  {1}' -f $(if ($Simulate) { 'supprimerait' } else { 'supprime   ' }), $p.Name) }
+    if ($Simulate) { Write-Host "  Simulation : $($plan.Count) dossier(s), $size. Applications et installations jamais supprimées."; return }
+    if (-not (Confirm-WO "Supprimer $($plan.Count) dossier(s) de journaux ($size)")) { return }
+    $r = Invoke-WOPurge $plan
+    Write-Host ('  {0} dossier(s) supprimé(s), {1} libéré(s), {2} échec(s).' -f $r.Removed, (Format-WOSize $r.Freed), $r.Failed)
+}
+
 # ---------------------------------------------------------------- Point d'entrée
 
 try {
     if ($Check) { Start-WOCheck }
+    elseif ($Purge) { Start-WOPurge $Keep ([bool]$DryRun) }
     elseif ($Rollback) { Start-WORollbackSession $Rollback }
     elseif ($Report) { Start-WOReport }
     elseif ($Apps) { Start-WOApps $AppCategory ([bool]$DryRun) }

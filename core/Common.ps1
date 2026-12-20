@@ -1,4 +1,4 @@
-﻿# WinOptimize - fonctions communes : journal, questions, registre, listes protégées.
+﻿# Shushwin - fonctions communes : journal, questions, registre, listes protégées.
 
 $script:WO = @{
     Root           = $null

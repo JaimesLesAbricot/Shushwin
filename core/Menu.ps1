@@ -1,4 +1,4 @@
-﻿# WinOptimize - menu interactif : écrans, tableaux et saisie.
+﻿# Shushwin - menu interactif : écrans, tableaux et saisie.
 # Principe : chaque écran analyse d'abord le PC, montre ce qui est en place et ce qui reste,
 # puis n'applique que ce qui reste à faire. Rendu : core\Style.ps1.
 
@@ -15,6 +15,9 @@ $script:WOGuard = $null
 $script:WOGuardDirty = $true
 
 $script:WOLogoFont = @{
+    'S' = @(' ████', '█    ', ' ███ ', '    █', '████ ')
+    'H' = @('█   █', '█   █', '█████', '█   █', '█   █')
+    'U' = @('█   █', '█   █', '█   █', '█   █', ' ███ ')
     'W' = @('█   █', '█   █', '█ █ █', '██ ██', '█   █')
     'I' = @('███', ' █ ', ' █ ', ' █ ', '███')
     'N' = @('█   █', '██  █', '█ █ █', '█  ██', '█   █')
@@ -91,7 +94,7 @@ function Write-WOAction {
 }
 
 function Write-WOFooter {
-    param([string]$Left, [string]$Right = 'WinOptimize')
+    param([string]$Left, [string]$Right = 'Shushwin')
     $w = Get-WOWidth
     Write-Host ''
     $pad = [Math]::Max(1, $w - $Left.Length - $Right.Length - 2)
@@ -283,7 +286,7 @@ function Get-WOCounts {
 
 function Write-WOLogo {
     $rows = @('', '', '', '', '')
-    foreach ($ch in 'WINOPTIMIZE'.ToCharArray()) {
+    foreach ($ch in 'SHUSHWIN'.ToCharArray()) {
         $g = $script:WOLogoFont[[string]$ch]
         for ($r = 0; $r -lt 5; $r++) { $rows[$r] += $g[$r] + ' ' }
     }
@@ -291,7 +294,7 @@ function Write-WOLogo {
     $w = Get-WOWidth
     $side = @(
         @('', 'dim'),
-        @('optimisation de Windows 11', 'soft'),
+        @('Windows 11 silencieux et optimisé', 'soft'),
         @('jeu · dev · FACEIT', 'dim'),
         @((Get-Date -Format 'dddd d MMMM, HH:mm'), 'faint'),
         @('', 'dim')
@@ -386,12 +389,12 @@ function Show-WOMainMenu {
     Write-WOAction '4' 'Rapport' 'garde-fous, pilotes, BIOS, stabilité, SSD, réseau, conseils CS2' 'cyan'
     Write-WOAction '5' 'Applications' 'installer des logiciels avec winget' 'cyan'
     Write-WOAction '6' 'Annuler' 'revenir sur une application précédente' 'cyan'
-    Write-WOAction '7' 'Sauvegardes' 'ouvrir le dossier des journaux' 'cyan'
+    Write-WOAction '7' 'Sauvegardes' 'inventaire, purge des vieux journaux, ouvrir le dossier' 'cyan'
     if (-not (Test-WOWidgetsPolicySet)) { Write-WOAction 'W' 'Widgets (gpedit)' 'la seule étape à faire à la main : démarche pas à pas' 'warn' }
     if (-not $s.IsAdmin) { Write-WOAction 'A' 'Passer en admin' 'rouvre le menu en administrateur : tout se lit, plus d''accord à chaque application' 'pink' }
     Write-Host ''
     Write-WOAction 'Q' 'Quitter' '' 'faint'
-    Write-WOFooter 'une touche pour choisir · Échap pour quitter' 'WinOptimize'
+    Write-WOFooter 'une touche pour choisir · Échap pour quitter' 'Shushwin'
 }
 
 function Start-WOAdminMenu {
@@ -407,6 +410,56 @@ function Start-WOAdminMenu {
         Write-Host '  Accord administrateur refusé : le menu reste en mode standard.' -ForegroundColor Red
         Wait-WOKey
         return $false
+    }
+}
+
+function Start-WOBackupsScreen {
+    # Inventaire de backups\ et purge des vieux journaux (simulations, rapports, vérifications).
+    $keep = 3
+    while ($true) {
+        $inv = @(Get-WOBackupInventory)
+        $plan = @(Get-WOPurgePlan $inv $keep)
+        $total = [int64](($inv | Measure-Object Size -Sum).Sum)
+        Write-WOTitle 'Sauvegardes' ('{0} dossiers · {1}' -f $inv.Count, (Format-WOSize $total))
+        Write-Host ''
+        Write-Host ('  ' + (Ink ('{0,-28}{1,9}{2,12}{3,12}' -f 'Type', 'Dossiers', 'Taille', 'À purger') 'dim'))
+        Write-Host ('  ' + (Ink ('─' * 61) 'faint'))
+        $kinds = @($script:WOBackupKindLabels.Keys) + @($inv | ForEach-Object { $_.Kind } | Where-Object { $script:WOBackupKindLabels.Keys -notcontains $_ } | Select-Object -Unique)
+        foreach ($k in $kinds) {
+            $items = @($inv | Where-Object { $_.Kind -eq $k })
+            if (-not $items.Count) { continue }
+            $label = if ($script:WOBackupKindLabels.Contains($k)) { $script:WOBackupKindLabels[$k] } else { $k }
+            $size = Format-WOSize ([int64](($items | Measure-Object Size -Sum).Sum))
+            $purge = @($plan | Where-Object { $_.Kind -eq $k }).Count
+            $tail = if ($script:WOPurgeableKinds -contains $k) { Ink ('{0,12}' -f $purge) $(if ($purge) { 'warn' } else { 'dim' }) } else { Ink ('{0,12}' -f 'gardés') 'ok' }
+            Write-Host ('  ' + (Ink ('{0,-28}' -f $label) 'text') + (Ink ('{0,9}{1,12}' -f $items.Count, $size) 'soft') + $tail)
+        }
+        Write-Host ''
+        Write-Host ('  ' + (Ink '● ' 'cyan') + (Ink ('La purge garde les {0} plus récents de chaque type de journal. Les applications (nécessaires pour annuler) et les installations ne sont jamais supprimées.' -f $keep) 'dim'))
+
+        Write-WOSection 'Actions'
+        if ($plan.Count) {
+            $freed = Format-WOSize ([int64](($plan | Measure-Object Size -Sum).Sum))
+            Write-WOAction 'P' 'Purger' ('supprime {0} vieux journal(aux), libère {1}' -f $plan.Count, $freed) 'warn'
+        }
+        Write-WOAction 'O' 'Ouvrir le dossier' 'backups dans l''Explorateur' 'cyan'
+        Write-Host ''
+        Write-WOAction 'Q' 'Retour' '' 'faint'
+        Write-WOFooter 'une touche pour choisir · Échap pour revenir' 'Shushwin › Sauvegardes'
+        $keys = @('O', 'Q'); if ($plan.Count) { $keys += 'P' }
+        switch (Read-WOKey '' $keys) {
+            'O' { Invoke-Item -LiteralPath (Join-Path $script:WO.Root 'backups') }
+            'P' {
+                if ((Read-WOKey ('Supprimer {0} dossier(s) de journaux ? (O/N) ' -f $plan.Count) @('O', 'N')) -eq 'O') {
+                    $r = Invoke-WOPurge $plan
+                    Write-Host ''
+                    Write-Host ('  ' + (Ink '✓ ' 'ok!') + (Ink ('{0} dossier(s) supprimé(s), {1} libéré(s).' -f $r.Removed, (Format-WOSize $r.Freed)) 'ok'))
+                    if ($r.Failed) { Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink ('{0} dossier(s) non supprimé(s) (fichier ouvert ou dossier inattendu).' -f $r.Failed) 'warn')) }
+                    Wait-WOKey
+                }
+            }
+            default { return }
+        }
     }
 }
 
@@ -427,7 +480,7 @@ function Start-WOWidgetsGuide {
             Write-Host ('  ' + (Ink '  Si l''icône Widgets reste dans la barre des tâches, ferme puis rouvre ta session.' 'dim'))
             Write-Host ''
             Write-WOAction 'Q' 'Retour' '' 'faint'
-            Write-WOFooter 'une touche pour choisir' 'WinOptimize'
+            Write-WOFooter 'une touche pour choisir' 'Shushwin'
             $null = Read-WOKey '' @('Q')
             return
         }
@@ -456,7 +509,7 @@ function Start-WOWidgetsGuide {
         Write-WOAction 'R' 'Revérifier' 'relit la stratégie après ton passage dans gpedit' 'cyan'
         Write-Host ''
         Write-WOAction 'Q' 'Retour' '' 'faint'
-        Write-WOFooter 'une touche pour choisir · Échap pour revenir' 'WinOptimize'
+        Write-WOFooter 'une touche pour choisir · Échap pour revenir' 'Shushwin'
         switch (Read-WOKey '' @('O', 'R', 'Q')) {
             'O' {
                 $gp = Join-Path $env:SystemRoot 'System32\gpedit.msc'
@@ -501,7 +554,7 @@ function Start-WOMenu {
             '4' { Write-WOTitle 'Rapport' ('lecture seule · ' + (Get-Date -Format 'dd/MM/yyyy HH:mm')); Start-WOReport -Screen; $script:WOGuardDirty = $true; Wait-WOKey }
             '5' { Start-WOAppsScreen }
             '6' { Start-WORollbackScreen }
-            '7' { Invoke-Item -LiteralPath (Join-Path $script:WO.Root 'backups') }
+            '7' { Start-WOBackupsScreen }
             'A' { if (Start-WOAdminMenu) { Clear-Host; return } }
             'V' { Start-WOCheckScreen $catalog }
             'Q' { Clear-Host; return }
@@ -578,7 +631,7 @@ function Invoke-WOPlan {
             $keys = @('A', 'S', 'R')
         }
         Write-WOAction 'R' 'Retour' '' 'faint'
-        Write-WOFooter 'Échap pour revenir' ('WinOptimize › ' + $Title)
+        Write-WOFooter 'Échap pour revenir' ('Shushwin › ' + $Title)
         $tweaks = @($todo | ForEach-Object { $_.Tweak })
         switch (Read-WOKey '' $keys) {
             'A' {
@@ -656,7 +709,7 @@ function Start-WOCheckScreen {
         if ($drift.Count) { Write-WOAction 'D' ('Défaits ({0})' -f $drift.Count) 'les réappliquer : bilan puis application (accord admin)' 'pink'; $keys += 'D' }
         if ($drift.Count + $todo.Count) { Write-WOAction 'T' ('Tout le reste ({0})' -f ($drift.Count + $todo.Count)) 'défaits + pas encore appliqués' 'cyan'; $keys += 'T' }
         Write-WOAction 'R' 'Retour' '' 'faint'
-        Write-WOFooter 'Échap pour revenir' 'WinOptimize › Vérification'
+        Write-WOFooter 'Échap pour revenir' 'Shushwin › Vérification'
         switch (Read-WOKey '' $keys) {
             'D' { if (Invoke-WOPlan 'Réglages défaits' $drift) { return } }
             'T' { if (Invoke-WOPlan 'Tout ce qui reste' @($drift + $todo)) { return } }
@@ -695,7 +748,7 @@ function Start-WOBrowser {
         if ($selected.Count) { $pairs += @('V', ('valider ({0})' -f $selected.Count), 'E', 'effacer') }
         $pairs += @('R', 'retour')
         Write-WOActions $pairs
-        Write-WOFooter 'numéro puis Entrée' 'WinOptimize › Choix libre'
+        Write-WOFooter 'numéro puis Entrée' 'Shushwin › Choix libre'
         $in = (Read-WOLine).ToUpper()
         if ($in -eq '' -or $in -eq 'R') { return }
         if ($in -eq 'E') { $selected.Clear(); continue }
@@ -728,7 +781,7 @@ function Show-WOModuleScreen {
             Write-Host ('  ' + $box + ' ' + (Ink ([string]($i + 1)).PadLeft(2) 'violet!') + '  ' + (Ink $t.id.PadRight(10) $(if ($on) { 'pink!' } else { 'text!' })) + (Ink (Format-WOFit $t.title $titleW) $(if ($on) { 'text!' } else { 'soft' })) + (Ink (Get-WOProfileLabel $t.id $Profiles).PadRight(13) 'dim') + (Ink '● ' $script:WORiskInk[$t.risk]) + (Ink $t.risk.PadRight(8) 'dim') + (Ink $label $state[1]))
         }
         Write-WOActions @('n°', 'cocher / décocher (1,3 ou 2-5)', 'T', 'tout ce qui reste', 'R', 'retour')
-        Write-WOFooter 'numéros puis Entrée · sélection gardée entre modules' ('WinOptimize › Choix libre › ' + $Items[0].module)
+        Write-WOFooter 'numéros puis Entrée · sélection gardée entre modules' ('Shushwin › Choix libre › ' + $Items[0].module)
         $in = (Read-WOLine).ToUpper()
         if ($in -eq '' -or $in -eq 'R') { return }
         if ($in -eq 'T') {
@@ -761,7 +814,7 @@ function Start-WOAppsScreen {
         Write-Host ('  ' + (Ink '○ ' 'faint') + (Ink ('exclues volontairement : ' + ((@($cfg.excluded) | ForEach-Object { $_.name }) -join ', ')) 'dim'))
     }
     Write-WOActions @('n°', 'catégories (1,3)', 'Entrée', 'toutes', 'R', 'retour')
-    Write-WOFooter 'numéros puis Entrée' 'WinOptimize › Applications'
+    Write-WOFooter 'numéros puis Entrée' 'Shushwin › Applications'
     $in = (Read-WOLine).ToUpper()
     if ($in -eq 'R') { return }
     $chosen = @()
@@ -804,7 +857,7 @@ function Start-WORollbackScreen {
             Write-Host ('  ' + (Ink ([string]($i + 1)).PadLeft(2) 'violet!') + '  ' + (Ink ('{0:dd/MM/yyyy  HH:mm}' -f $s.Date).PadRight(20) 'text!') + (Ink ([string]$s.Changes).PadRight(12) 'soft') + (Ink (Format-WOFit (Format-WOIdList $s.Tweaks 6) $idW) 'dim') + $state)
         }
         Write-WOActions @('n°', 'annuler cette application (confirmation demandée)', 'R', 'retour')
-        Write-WOFooter 'numéro puis Entrée' 'WinOptimize › Annuler'
+        Write-WOFooter 'numéro puis Entrée' 'Shushwin › Annuler'
         $in = (Read-WOLine).ToUpper()
         if ($in -eq '' -or $in -eq 'R') { return }
         if ($in -notmatch '^\d+$' -or [int]$in -lt 1 -or [int]$in -gt $sessions.Count) { continue }

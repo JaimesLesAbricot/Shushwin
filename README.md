@@ -1,6 +1,6 @@
 ﻿<div align="center">
 
-# ⚡ WinOptimize
+# ⚡ Shushwin
 
 **Optimisation de Windows 11 par profils : simulée, sauvegardée, annulable.**
 Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'anti-triche exige.
@@ -10,7 +10,7 @@ Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'ant
 ![FACEIT compatible](https://img.shields.io/badge/FACEIT-compatible-FF5500?style=for-the-badge&logo=faceit&logoColor=white)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-2EA44F?style=for-the-badge)
 
-[Installer](#installation) · [Le menu](#menu) · [Ce qui est optimisé](#reglages) · [Sécurité](#securite) · [Ligne de commande](#cli)
+[Installer](#installation) · [Le menu](#menu) · [Ce qui est optimisé](#reglages) · [Sécurité](#securite) · [Tests](#tests) · [Ligne de commande](#cli)
 
 </div>
 
@@ -26,6 +26,8 @@ Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'ant
 | 🛡️ **Garde-fous FACEIT** | TPM 2.0, Secure Boot, VBS, HVCI et IOMMU sont protégés, même si un fichier du catalogue est modifié. |
 | ✅ **Vérification à la demande** | Repère les réglages que Windows a défaits après une mise à jour. Aucune tâche planifiée. |
 | 🔄 **Mise à jour en un clic** | `Update.cmd` récupère la dernière version en gardant les sauvegardes. |
+| 🧹 **Purge des journaux** | Supprime les vieilles simulations et vieux rapports, jamais ce qui sert à annuler. |
+| 🧪 **Tests automatiques** | `Test.ps1` vérifie fichiers, catalogue, profils, garde-fous et confidentialité, sans rien installer. |
 
 ---
 
@@ -39,19 +41,19 @@ Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'ant
 Dans une console **PowerShell** ordinaire (pas besoin d'admin), colle cette ligne :
 
 ```powershell
-winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements; $env:Path += ";$env:ProgramFiles\GitHub CLI"; gh auth status *>$null; if ($LASTEXITCODE -ne 0) { gh auth login --hostname github.com --git-protocol https --web }; $f = "$env:TEMP\WinOptimize-install.ps1"; Invoke-WebRequest -UseBasicParsing "https://api.github.com/repos/JaimesLesAbricot/WinOptimize/contents/install.ps1" -Headers @{ Authorization = "Bearer $(gh auth token)"; Accept = 'application/vnd.github.raw' } -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements; $env:Path += ";$env:ProgramFiles\GitHub CLI"; gh auth status *>$null; if ($LASTEXITCODE -ne 0) { gh auth login --hostname github.com --git-protocol https --web }; $f = "$env:TEMP\Shushwin-install.ps1"; Invoke-WebRequest -UseBasicParsing "https://api.github.com/repos/JaimesLesAbricot/Shushwin/contents/install.ps1" -Headers @{ Authorization = "Bearer $(gh auth token)"; Accept = 'application/vnd.github.raw' } -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
 | Étape | Ce qui se passe |
 |:---:|---|
 | 1 | Installe GitHub CLI s'il manque (Windows peut demander l'accord administrateur). |
 | 2 | Si tu n'es pas connecté : un code `XXXX-XXXX` s'affiche dans la console, le navigateur s'ouvre, colle le code et valide. |
-| 3 | Télécharge la dernière version dans `%LOCALAPPDATA%\WinOptimize`. |
-| 4 | Crée le raccourci **WinOptimize** sur le Bureau et ouvre le menu. |
+| 3 | Télécharge la dernière version dans `%LOCALAPPDATA%\Shushwin`. |
+| 4 | Crée le raccourci **Shushwin** sur le Bureau et ouvre le menu. |
 
 ### 🔄 Mettre à jour
 
-Double-clic sur **`Update.cmd`** dans `%LOCALAPPDATA%\WinOptimize` (ou relancer la ligne ci-dessus).
+Double-clic sur **`Update.cmd`** dans `%LOCALAPPDATA%\Shushwin` (ou relancer la ligne ci-dessus).
 Le dossier `backups\` est conservé, tes annulations restent possibles.
 
 > [!TIP]
@@ -61,7 +63,7 @@ Le dossier `backups\` est conservé, tes annulations restent possibles.
 
 ## 🚀 Lancer
 
-Double-clic sur le raccourci du Bureau ou sur **`WinOptimize.cmd`** : il passe outre la stratégie d'exécution de Windows pour ce lancement seulement.
+Double-clic sur le raccourci du Bureau ou sur **`Shushwin.cmd`** : il passe outre la stratégie d'exécution de Windows pour ce lancement seulement.
 
 Le menu tourne **sans droits administrateur** : analyse, bilan, simulation et rapport s'y font.
 Pour appliquer ou annuler, Windows demande l'accord administrateur et l'opération s'ouvre dans une fenêtre à part. Sous PowerShell 7, le script se relance tout seul sous 5.1.
@@ -83,7 +85,7 @@ L'accueil résume le PC, l'état des exigences FACEIT (en vert ou en rouge), la 
 | `4` | **Rapport** | Garde-fous, pilotes, BIOS, stabilité sur 30 jours, SSD, réseau, conseils CS2. |
 | `5` | **Applications** | Installation de logiciels avec winget. |
 | `6` | **Annuler** | Revenir sur une application précédente, avec date et réglages concernés. |
-| `7` | **Sauvegardes** | Ouvre le dossier des journaux. |
+| `7` | **Sauvegardes** | Inventaire par type, purge des vieux journaux, ouverture du dossier. |
 | `W` | **Widgets (gpedit)** | Démarche pas à pas pour la seule étape manuelle (affiché tant qu'elle n'est pas faite). |
 | `A` | **Passer en admin** | Rouvre le menu en administrateur : tout se lit, plus d'accord à chaque application. |
 
@@ -125,7 +127,30 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 - 📝 Avant chaque modification, l'état réel est enregistré dans `backups\<date>-application\state.json`.
 - ↩️ `Rollback.ps1` dans ce dossier remet tout dans l'état d'origine (les applis supprimées sont réenregistrées si possible, sinon le lien du Store est donné).
 - 🧷 Point de restauration système et export `.reg` des clés touchées avant chaque application.
+- 🧹 La purge (touche `7` ou `-Purge`) ne supprime que les journaux de simulation, de rapport et de vérification, en gardant les 3 plus récents de chaque type. Les dossiers d'application ne sont **jamais** supprimés.
 - 🚫 Les garde-fous de `core\Common.ps1` refusent de toucher aux services, paquets et clés protégés, même si un JSON du catalogue est modifié.
+
+---
+
+<a id="tests"></a>
+
+## 🧪 Tests
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Test.ps1         # 24 tests, quelques secondes, rien n'est modifié
+powershell -ExecutionPolicy Bypass -File .\Test.ps1 -Full   # + simulation complète du profil Complet
+```
+
+| Groupe | Ce qui est vérifié |
+|---|---|
+| Fichiers | BOM des `.ps1`, syntaxe PowerShell, CRLF des `.cmd`, JSON valides |
+| Catalogue | Identifiants uniques et bien préfixés, risques, actions, scripts existants, conditions connues |
+| Profils | Réglages existants, Prudent inclus dans Complet et **100 % vert** |
+| Garde-fous | Aucune action ne vise un élément protégé ; VBS, Secure Boot, FACEIT, Defender bien refusés |
+| Purge | Plan correct, dossiers d'application jamais touchés, rien hors de `backups\` |
+| Confidentialité | Aucune adresse e-mail personnelle dans les fichiers ni dans l'historique git |
+
+Le code de sortie vaut le nombre de tests en échec : à lancer avant chaque commit.
 
 ---
 
@@ -141,6 +166,8 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 .\Start.ps1 -Apps -AppCategory Jeu             # applis winget d'une catégorie
 .\Start.ps1 -Rollback .\backups\<dossier>      # annule une exécution
 .\Start.ps1 -Check                             # vérification en console (comme V dans le menu)
+.\Start.ps1 -Purge -DryRun                     # vieux journaux qui seraient supprimés
+.\Start.ps1 -Purge -Keep 5                     # purge en gardant les 5 plus récents par type
 ```
 
 <details>
@@ -162,11 +189,12 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 <summary>Voir l'arborescence</summary>
 
 ```text
-WinOptimize/
+Shushwin/
 ├── Start.ps1            paramètres, relance admin, exécutions
-├── WinOptimize.cmd      lanceur (double-clic)
+├── Shushwin.cmd      lanceur (double-clic)
 ├── install.ps1          installation et mise à jour depuis GitHub
 ├── Update.cmd           mise à jour en un clic
+├── Test.ps1             tests automatiques (sans dépendance)
 ├── core/
 │   ├── Menu.ps1         écrans du menu interactif
 │   ├── Style.ps1        couleurs 24 bits, dégradés, cadres

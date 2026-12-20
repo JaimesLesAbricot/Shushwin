@@ -1,4 +1,4 @@
-﻿# WinOptimize - détection du matériel, de Windows et des garde-fous FACEIT.
+﻿# Shushwin - détection du matériel, de Windows et des garde-fous FACEIT.
 
 # Identifiants géographiques Windows (GeoID) des pays de l'Espace économique européen.
 $script:WOEeaGeoIds = @(
