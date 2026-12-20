@@ -78,8 +78,11 @@ foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $root 'catalog') -Filter '
     }
 }
 $ids = @($catalog | ForEach-Object { $_.Tweak.id })
-$prudent = @((Read-TestJson (Join-Path $root 'profiles\Prudent.json')).tweaks)
-$complet = @((Read-TestJson (Join-Path $root 'profiles\Complet.json')).tweaks)
+$profileFiles = [ordered]@{}
+foreach ($n in 'gaming-safe', 'gaming-full', 'office-safe', 'office-full') { $profileFiles[$n] = @((Read-TestJson (Join-Path $root "profiles\$n.json")).tweaks) }
+$prudent = $profileFiles['gaming-safe']
+$complet = $profileFiles['gaming-full']
+$gamingOnly = @($catalog | Where-Object { $_.Tweak.usage -eq 'gaming' } | ForEach-Object { $_.Tweak.id })
 
 Write-Host ''
 Write-Host '  Shushwin - tests' -ForegroundColor Cyan
@@ -201,17 +204,40 @@ Test-Case 'Conditions « when » connues' {
 
 Group-Tests 'Profils'
 
-Test-Case 'Tous les réglages des profils existent, sans doublon' {
-    Assert-Empty (@($prudent + $complet) | Where-Object { $ids -notcontains $_ } | Sort-Object -Unique) 'inconnus :'
-    Assert-Empty (@($prudent | Group-Object | Where-Object Count -gt 1 | ForEach-Object { "Prudent : $($_.Name)" }) + @($complet | Group-Object | Where-Object Count -gt 1 | ForEach-Object { "Complet : $($_.Name)" })) 'en double :'
+Test-Case 'Les 4 profils existent, avec des réglages connus et sans doublon' {
+    foreach ($n in $profileFiles.Keys) {
+        Assert-Empty ($profileFiles[$n] | Where-Object { $ids -notcontains $_ } | Sort-Object -Unique) "$n, inconnus :"
+        Assert-Empty ($profileFiles[$n] | Group-Object | Where-Object Count -gt 1 | ForEach-Object { $_.Name }) "$n, en double :"
+        $p = Read-TestJson (Join-Path $root "profiles\$n.json")
+        Assert-True ("$($p.usage)-$($p.level)" -eq $n) "$n : usage et niveau ne correspondent pas au nom du fichier"
+    }
 }
 
-Test-Case 'Prudent est inclus dans Complet' {
-    Assert-Empty ($prudent | Where-Object { $complet -notcontains $_ }) 'dans Prudent mais pas dans Complet :'
+Test-Case 'Prudent est inclus dans Complet, pour chaque usage' {
+    foreach ($u in 'gaming', 'office') {
+        Assert-Empty ($profileFiles["$u-safe"] | Where-Object { $profileFiles["$u-full"] -notcontains $_ }) "$u : dans Prudent mais pas dans Complet :"
+    }
 }
 
 Test-Case 'Prudent ne contient que des réglages verts' {
-    Assert-Empty ($catalog | Where-Object { $prudent -contains $_.Tweak.id -and $_.Tweak.risk -ne 'vert' } | ForEach-Object { "$($_.Tweak.id) ($($_.Tweak.risk)) : $($_.Tweak.title)" }) 'réglages non verts dans Prudent :'
+    $safe = @($profileFiles['gaming-safe'] + $profileFiles['office-safe'])
+    Assert-Empty ($catalog | Where-Object { $safe -contains $_.Tweak.id -and $_.Tweak.risk -ne 'vert' } | ForEach-Object { "$($_.Tweak.id) ($($_.Tweak.risk)) : $($_.Tweak.title)" }) 'réglages non verts dans un profil Prudent :'
+}
+
+Test-Case 'Bureautique = Jeu sans les réglages de jeu' {
+    Assert-True ($gamingOnly.Count -gt 0) 'aucun réglage marqué « usage : gaming »'
+    Assert-Empty ($catalog | Where-Object { $_.Tweak.usage -and $_.Tweak.usage -ne 'gaming' } | ForEach-Object { "$($_.Tweak.id) : $($_.Tweak.usage)" }) 'usage inconnu :'
+    foreach ($l in 'safe', 'full') {
+        $expected = @($profileFiles["gaming-$l"] | Where-Object { $gamingOnly -notcontains $_ })
+        $office = $profileFiles["office-$l"]
+        Assert-Empty (@($expected | Where-Object { $office -notcontains $_ }) + @($office | Where-Object { $expected -notcontains $_ })) "office-$l diffère de gaming-$l sans les réglages de jeu :"
+    }
+}
+
+Test-Case 'Noms de profils et d''usages acceptés (français, anglais, anciens)' {
+    Assert-True ((ConvertTo-WOLevel 'Prudent') -eq 'safe' -and (ConvertTo-WOLevel 'Full') -eq 'full') 'niveaux mal convertis'
+    Assert-True ((ConvertTo-WOUsage 'Jeu') -eq 'gaming' -and (ConvertTo-WOUsage 'Office') -eq 'office' -and (ConvertTo-WOUsage 'Bureau') -eq 'office') 'usages mal convertis'
+    Assert-True (@(Get-WOProfileIds 'Complet' 'Bureau').Count -eq $profileFiles['office-full'].Count) 'Get-WOProfileIds ne lit pas le bon fichier'
 }
 
 # ---------------------------------------------------------------- Garde-fous

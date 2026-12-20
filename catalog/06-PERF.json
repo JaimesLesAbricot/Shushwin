@@ -3,21 +3,21 @@
   "title": "Performance et jeu",
   "tweaks": [
     {
-      "id": "PERF-01", "title": "Plan d'alimentation Haute performance", "risk": "vert", "reversible": "oui",
+      "id": "PERF-01", "usage": "gaming", "title": "Plan d'alimentation Haute performance", "risk": "vert", "reversible": "oui",
       "actions": [ { "type": "script", "name": "PowerPlanHighPerf" } ]
     },
     {
-      "id": "PERF-02", "title": "Mode Jeu activé", "risk": "vert", "reversible": "oui",
+      "id": "PERF-02", "usage": "gaming", "title": "Mode Jeu activé", "risk": "vert", "reversible": "oui",
       "actions": [
         { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\GameBar", "name": "AutoGameModeEnabled", "kind": "DWord", "value": 1 }
       ]
     },
     {
-      "id": "PERF-03", "title": "Optimisations des jeux fenêtrés activées", "risk": "vert", "reversible": "oui",
+      "id": "PERF-03", "usage": "gaming", "title": "Optimisations des jeux fenêtrés activées", "risk": "vert", "reversible": "oui",
       "actions": [ { "type": "script", "name": "DxGlobalSetting", "setting": "SwapEffectUpgradeEnable", "value": "1" } ]
     },
     {
-      "id": "PERF-04", "title": "Préférence GPU Hautes performances pour cs2.exe", "risk": "vert", "reversible": "oui",
+      "id": "PERF-04", "usage": "gaming", "title": "Préférence GPU Hautes performances pour cs2.exe", "risk": "vert", "reversible": "oui",
       "when": [ "multiGpu", "cs2Installed" ],
       "actions": [ { "type": "script", "name": "Cs2GpuPreference" } ]
     },
@@ -50,7 +50,7 @@
       ]
     },
     {
-      "id": "PERF-10", "title": "HAGS laissé tel quel", "risk": "vert", "reversible": "oui",
+      "id": "PERF-10", "usage": "gaming", "title": "HAGS laissé tel quel", "risk": "vert", "reversible": "oui",
       "actions": [ { "type": "report", "name": "ReportHags" }, { "type": "report", "name": "ReportCs2Advice" } ]
     },
     {
@@ -60,14 +60,14 @@
       ]
     },
     {
-      "id": "PERF-12", "title": "Souris sans accélération", "risk": "vert", "reversible": "oui",
+      "id": "PERF-12", "usage": "gaming", "title": "Souris sans accélération", "risk": "vert", "reversible": "oui",
       "actions": [
         { "type": "registry", "path": "HKCU:\\Control Panel\\Mouse", "kind": "String",
           "values": [ { "name": "MouseSpeed", "value": "0" }, { "name": "MouseThreshold1", "value": "0" }, { "name": "MouseThreshold2", "value": "0" } ] }
       ]
     },
     {
-      "id": "PERF-13", "title": "Veille USB et économies PCIe coupées sur secteur", "risk": "vert", "reversible": "oui",
+      "id": "PERF-13", "usage": "gaming", "title": "Veille USB et économies PCIe coupées sur secteur", "risk": "vert", "reversible": "oui",
       "note": "évite les micro-coupures de la souris et du casque ; plan d'alimentation actif, sur secteur seulement",
       "when": [ "desktop" ],
       "actions": [
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "PERF-15", "title": "MMCSS : 10 % du processeur réservés au fond au lieu de 20 %", "risk": "vert", "reversible": "oui",
+      "id": "PERF-15", "usage": "gaming", "title": "MMCSS : 10 % du processeur réservés au fond au lieu de 20 %", "risk": "vert", "reversible": "oui",
       "note": "repris d'AtlasOS : SystemResponsiveness 10 ; jeux et audio passent avant les tâches de fond",
       "actions": [
         { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile", "name": "SystemResponsiveness", "kind": "DWord", "value": 10 }

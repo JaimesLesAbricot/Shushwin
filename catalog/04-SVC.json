@@ -45,7 +45,7 @@
       "actions": [ { "type": "service", "name": "lfsvc", "startup": "Manual" } ]
     },
     {
-      "id": "SVC-11", "title": "Indexation des bibliothèques de jeux et de dev", "risk": "vert", "reversible": "oui",
+      "id": "SVC-11", "usage": "gaming", "title": "Indexation des bibliothèques de jeux et de dev", "risk": "vert", "reversible": "oui",
       "actions": [ { "type": "report", "name": "ReportSearchIndex" } ]
     }
   ]

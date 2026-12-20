@@ -42,7 +42,7 @@ function Write-WOLogo {
     $side = @(
         @('', 'dim'),
         @('Windows 11 silencieux et optimisé', 'soft'),
-        @(('v{0} · jeu · dev · FACEIT' -f $script:WOVersion), 'dim'),
+        @($(if (Test-WOGaming) { 'v{0} · jeu · FACEIT · Vanguard' -f $script:WOVersion } else { 'v{0} · bureautique · travail' -f $script:WOVersion }), 'dim'),
         @((Get-Date -Format 'dddd d MMMM, HH:mm'), 'faint'),
         @('', 'dim')
     )
@@ -58,11 +58,13 @@ function Write-WOLogo {
 }
 
 function Get-WOFaceitLines {
+    # Encadré de l'accueil : exigences des anti-triche (usage Jeu) ou sécurité de Windows (Bureautique).
+    # Mêmes vérifications ; le service FACEIT est remplacé par DEP hors jeu.
     param($Checks, [int]$Inner)
     $items = @(
-        @('Secure Boot', 'Secure Boot (FACEIT)'), @('TPM 2.0', 'TPM 2.0 (FACEIT)'),
-        @('VBS', 'VBS actif (FACEIT)'), @('HVCI', 'Intégrité de la mémoire (HVCI)'),
-        @('IOMMU', 'Protection DMA / IOMMU (FACEIT)'), @('Service', 'Service FACEIT')
+        @('Secure Boot', 'secureboot'), @('TPM 2.0', 'tpm'),
+        @('VBS', 'vbs'), @('HVCI', 'hvci'),
+        @('IOMMU', 'dma'), $(if (Test-WOGaming) { , @('Service FACEIT', 'faceit') } else { , @('DEP', 'nx') })
     )
     $dot = @{ OK = 'ok'; WARN = 'warn'; KO = 'err'; '?' = 'faint'; INFO = 'faint' }
     $col = [int][Math]::Floor($Inner / 2)
@@ -70,16 +72,17 @@ function Get-WOFaceitLines {
     for ($i = 0; $i -lt $items.Count; $i += 2) {
         $parts = @()
         foreach ($it in $items[$i], $items[$i + 1]) {
-            $c = @($Checks | Where-Object { $_.Name -eq $it[1] })[0]
+            $c = @($Checks | Where-Object { $_.Id -eq $it[1] })[0]
             $st = if ($c) { $c.Status } else { '?' }
             $name = $it[0] + $(if ($st -eq '?') { ' (admin)' } else { '' })
             $parts += @('● ', $dot[$st], $name.PadRight($col - 2), $(if ($st -eq '?') { 'dim' } else { 'text' }))
         }
         $lines += , $parts
     }
-    $bad = @($Checks | Where-Object { $_.Status -in 'KO', 'WARN' -and $_.Name -ne 'Droits administrateur' })
+    $bad = @($Checks | Where-Object { $_.Status -in 'KO', 'WARN' -and $_.Id -ne 'admin' })
     if ($bad.Count) { $lines += , @('▲ ', 'warn', ('{0} alerte(s) : {1}' -f $bad.Count, (($bad | ForEach-Object { $_.Name }) -join ', ')), 'warn') }
-    else { $lines += , @('✓ ', 'ok!', 'compatible FACEIT', 'ok') }
+    elseif (Test-WOGaming) { $lines += , @('✓ ', 'ok!', 'compatible FACEIT et Vanguard', 'ok') }
+    else { $lines += , @('✓ ', 'ok!', 'sécurité de Windows intacte', 'ok') }
     return $lines
 }
 
@@ -103,7 +106,7 @@ function Show-WOMainMenu {
     $faceit = @(Get-WOFaceitLines $script:WOGuard ($rw - 4))
     $h = [Math]::Max($sysLines.Count, $faceit.Count)
     $left = @(New-WOBox 'Machine' $sysLines $lw $h 'cyan')
-    $right = @(New-WOBox 'FACEIT' $faceit $rw $h 'pink')
+    $right = @(New-WOBox $(if (Test-WOGaming) { 'Anti-triche' } else { 'Sécurité' }) $faceit $rw $h 'pink')
     for ($i = 0; $i -lt $left.Count; $i++) { Write-Host ('  ' + $left[$i] + '  ' + $right[$i]) }
 
     $last = @(Get-WOSessions -First 1)
@@ -128,9 +131,16 @@ function Show-WOMainMenu {
         Write-Host ('  ' + (Join-WOParts @('▸ ', 'violet', 'Dernière vérification ', 'dim', 'jamais : touche V pour enregistrer la référence', 'warn') ($w - 2)))
     }
 
-    Write-WOSection 'Optimiser'
-    Write-WOAction '1' 'Profil Prudent' ("{0} réglages sans risque, pour n'importe quel PC" -f $Profiles.Prudent.Count)
-    Write-WOAction '2' 'Profil Complet' ('{0} réglages, taillé pour ce PC (jeu et dev)' -f $Profiles.Complet.Count)
+    $usage = Get-WOUsageLabel
+    Write-WOSection 'Optimiser' ('usage : {0} · U pour changer' -f $usage)
+    if (Test-WOGaming) {
+        Write-WOAction '1' 'Prudent' ("{0} réglages sans risque, réglages de jeu compris" -f $Profiles.safe.Count)
+        Write-WOAction '2' 'Complet' ('{0} réglages, verts et orange, pour un PC de jeu' -f $Profiles.full.Count)
+    }
+    else {
+        Write-WOAction '1' 'Prudent' ("{0} réglages sans risque, pour n'importe quel PC" -f $Profiles.safe.Count)
+        Write-WOAction '2' 'Complet' ('{0} réglages, verts et orange, pour un PC de travail' -f $Profiles.full.Count)
+    }
     Write-WOAction '3' 'Choix libre' ('les {0} réglages, module par module, hors profil compris' -f $CatalogCount)
     Write-WOSection 'Outils'
     Write-WOAction 'V' 'Vérifier' 'en place, défaites par Windows, à faire, nettoyages possibles' 'cyan'
@@ -147,7 +157,7 @@ function Show-WOMainMenu {
 
 function Start-WOAdminMenu {
     # Rouvre le menu dans une fenêtre administrateur ; $true si elle a démarré (cette fenêtre se ferme alors).
-    $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script:WOStartPath`"")
+    $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script:WOStartPath`"", '-Usage', $script:WOUsage)
     Write-Host ''
     Write-Host '  Windows va demander l''accord administrateur ; le menu s''ouvre dans une nouvelle fenêtre.' -ForegroundColor Yellow
     try {
@@ -281,23 +291,46 @@ function Start-WOWidgetsGuide {
     }
 }
 
+function Start-WOUsageScreen {
+    # Choix de l'usage : au premier lancement, puis touche U. Enregistré dans backups\settings.json.
+    param([switch]$First)
+    Write-WOTitle 'Usage de ce PC' $(if ($First) { 'premier lancement' } else { 'actuel : ' + (Get-WOUsageLabel) })
+    Write-Host ''
+    Write-Host ('  ' + (Ink 'Les profils et la vérification s''adaptent à l''usage. Les garde-fous de sécurité restent actifs dans les deux cas.' 'dim'))
+    Write-WOSection 'Usage'
+    Write-WOAction 'J' 'Jeu' 'Haute performance, Mode Jeu, souris, USB en plus ; contrôle FACEIT et Vanguard' 'pink'
+    Write-WOAction 'B' 'Bureautique' 'vie privée, IA, interface, nettoyage, sécurité ; aucun réglage de jeu' 'cyan'
+    $keys = @('J', 'B')
+    if (-not $First) { Write-Host ''; Write-WOAction 'R' 'Retour' '' 'faint'; $keys += 'R' }
+    Write-WOFooter 'une touche pour choisir' 'Shushwin › Usage'
+    switch (Read-WOKey '' $keys) {
+        'J' { $script:WOUsage = 'gaming' }
+        'B' { $script:WOUsage = 'office' }
+        default { return }
+    }
+    Set-WOSetting 'usage' $script:WOUsage
+    $script:WOGuardDirty = $true
+}
+
 function Start-WOMenu {
     $catalog = @(Get-WOCatalog)
-    $profiles = @{ Prudent = @(Get-WOProfileIds 'Prudent'); Complet = @(Get-WOProfileIds 'Complet') }
+    if (-not (Get-WOSettings).usage -and -not $script:BoundParams.ContainsKey('Usage')) { Start-WOUsageScreen -First }
     while ($true) {
+        $profiles = @{ safe = @(Get-WOProfileIds 'safe'); full = @(Get-WOProfileIds 'full') }
         $script:WO.LogFile = $null
         if ($script:WOGuardDirty -or -not $script:WOGuard) {
             $script:WOGuard = Get-WOGuardChecks
             $script:WOGuardDirty = $false
         }
         Show-WOMainMenu $profiles $catalog.Count
-        $keys = @('1', '2', '3', 'V', '4', '5', '6', '7', 'Q')
+        $keys = @('1', '2', '3', 'U', 'V', '4', '5', '6', '7', 'Q')
         if (-not $script:WOSys.IsAdmin) { $keys += 'A' }
         if (-not (Test-WOWidgetsPolicySet)) { $keys += 'W' }
         switch (Read-WOKey '' $keys) {
             'W' { Start-WOWidgetsGuide }
-            '1' { Start-WOProfileScreen $catalog 'Prudent' }
-            '2' { Start-WOProfileScreen $catalog 'Complet' }
+            '1' { Start-WOProfileScreen $catalog 'safe' }
+            '2' { Start-WOProfileScreen $catalog 'full' }
+            'U' { Start-WOUsageScreen }
             '3' { Start-WOBrowser $catalog $profiles }
             '4' {
                 Write-WOTitle 'Rapport' ('lecture seule · ' + (Get-Date -Format 'dd/MM/yyyy HH:mm'))

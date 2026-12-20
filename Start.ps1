@@ -5,7 +5,8 @@
 .DESCRIPTION
     Sans paramètre : menu interactif.
     Exemples :
-      .\Start.ps1 -Profil Complet -DryRun                 Simulation du profil Complet
+      .\Start.ps1 -Profil Complet -DryRun                 Simulation du profil Complet (usage enregistré, Jeu par défaut)
+      .\Start.ps1 -Profil Prudent -Usage Bureau           Profil Prudent sans les réglages de jeu
       .\Start.ps1 -Profil Complet -Module PRIV,IA          Application des modules PRIV et IA du profil Complet
       .\Start.ps1 -Id PERF-01,UI-07 -DryRun                Simulation de deux réglages précis
       .\Start.ps1 -Report                                  Rapport système et garde-fous
@@ -16,8 +17,10 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Prudent', 'Complet')]
+    [ValidateSet('Prudent', 'Complet', 'Safe', 'Full')]
     [string]$Profil,
+    [ValidateSet('Jeu', 'Bureau', 'Gaming', 'Office')]
+    [string]$Usage,
     [string[]]$Module,
     [string[]]$Id,
     [switch]$DryRun,
@@ -102,6 +105,8 @@ $null = Enable-WOVirtualTerminal
 $script:WOVersion = try { (Get-Content -LiteralPath (Join-Path $root 'VERSION') -TotalCount 1).Trim() } catch { '?' }
 try { $Host.UI.RawUI.WindowTitle = "Shushwin $script:WOVersion" + $(if ($isAdmin) { ' (administrateur)' } else { '' }) } catch { }
 $script:WOSys = Get-WOSystemInfo
+# Usage : -Usage, sinon celui enregistré par le menu, sinon Jeu (comportement des versions précédentes).
+$script:WOUsage = if ($Usage) { ConvertTo-WOUsage $Usage } elseif ((Get-WOSettings).usage) { ConvertTo-WOUsage (Get-WOSettings).usage } else { 'gaming' }
 
 function Get-WOCatalog {
     $all = @()
@@ -116,10 +121,6 @@ function Get-WOCatalog {
     return $all
 }
 
-function Get-WOProfileIds([string]$Name) {
-    return @((Read-WOJson (Join-Path $root "profiles\$Name.json")).tweaks)
-}
-
 function Select-WOTweaks {
     param($Catalog, [string]$ProfileName, [string[]]$Modules, [string[]]$Ids)
     $sel = $Catalog
@@ -128,7 +129,7 @@ function Select-WOTweaks {
         if ($unknown.Count) { Write-WOLog "Réglages inconnus ignorés : $($unknown -join ', ')" WARN }
         return @($Catalog | Where-Object { $Ids -contains $_.id })
     }
-    if (-not $ProfileName -and $Modules.Count) { $ProfileName = 'Complet' }
+    if (-not $ProfileName -and $Modules.Count) { $ProfileName = 'full' }
     if ($ProfileName) {
         $ids = Get-WOProfileIds $ProfileName
         $sel = @($sel | Where-Object { $ids -contains $_.id })
@@ -163,7 +164,7 @@ function Show-WOStats {
 
 function Test-WOBlockingChecks {
     param($Checks)
-    $blocking = @($Checks | Where-Object { $_.Status -eq 'KO' -and $_.Name -in 'Windows PowerShell 5.1', 'Mode de langage complet' })
+    $blocking = @($Checks | Where-Object { $_.Status -eq 'KO' -and $_.Id -in 'ps51', 'langmode' })
     return ($blocking.Count -eq 0)
 }
 
@@ -217,7 +218,7 @@ function Start-WORun {
 function Invoke-WOElevated {
     # Lance Start.ps1 en administrateur dans une fenêtre à part et attend la fin. $true si elle a pu démarrer.
     param([string[]]$Arguments)
-    $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script:WOStartPath`"") + $Arguments + @('-Elevated')
+    $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script:WOStartPath`"") + $Arguments + @('-Usage', $script:WOUsage, '-Elevated')
     Write-Host ''
     Write-Host '  Windows va demander l''accord administrateur ; l''opération s''ouvre dans une fenêtre à part.' -ForegroundColor Yellow
     try {
@@ -240,7 +241,7 @@ function Start-WOReport {
     else { Write-WOLog "Shushwin - rapport du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly }
     $plan = @(
         @{ Title = 'Machine'; Reports = @('ReportMachine') },
-        @{ Title = 'FACEIT et garde-fous'; Reports = @('__guard') },
+        @{ Title = $(if (Test-WOGaming) { 'Anti-triche et garde-fous' } else { 'Garde-fous' }); Reports = @('__guard') },
         @{ Title = 'Sécurité'; Reports = @('ReportSecurity') },
         @{ Title = 'Pilotes et BIOS'; Reports = @('ReportDrivers', 'ReportNvidiaLeftovers', 'ReportBios', 'ReportHags') },
         @{ Title = 'Stabilité · 30 derniers jours'; Reports = @('ReportStability') },
@@ -249,6 +250,7 @@ function Start-WOReport {
         @{ Title = 'Réseau'; Reports = @('ReportNetwork', 'ReportVirtualAdapters') },
         @{ Title = 'Jeu'; Reports = @('ReportCs2Advice') }
     )
+    if (-not (Test-WOGaming)) { $plan = @($plan | Where-Object { $_.Title -ne 'Jeu' }) }
     $guardLevel = @{ OK = 'OK'; WARN = 'WARN'; KO = 'ERR'; '?' = 'SKIP'; INFO = 'INFO' }
     $sections = @()
     Write-Host ''
@@ -261,7 +263,7 @@ function Start-WOReport {
                 if ($n -eq '__guard') {
                     foreach ($c in @(Get-WOGuardChecks)) {
                         $lvl = $guardLevel[[string]$c.Status]
-                        if ($c.Name -eq 'Droits administrateur') { $lvl = if ($script:WOSys.IsAdmin) { 'OK' } else { 'SKIP' } }
+                        if ($c.Id -eq 'admin') { $lvl = if ($script:WOSys.IsAdmin) { 'OK' } else { 'SKIP' } }
                         $detail = if ($c.Status -eq '?') { 'lisible seulement en admin' } else { $c.Detail }
                         Write-WOItem $c.Name $detail $lvl
                     }

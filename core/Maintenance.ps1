@@ -36,7 +36,8 @@ function Get-WOWatchedIds {
     $sessions = @(Get-WOSessions)
     $active = @($sessions | Where-Object { -not $_.RolledBack } | ForEach-Object { $_.Tweaks })
     $rolled = @($sessions | Where-Object { $_.RolledBack } | ForEach-Object { $_.Tweaks } | Where-Object { $active -notcontains $_ })
-    $watched = @(@(Get-WOProfileIds 'Complet') + @(Get-WOProfileIds 'Prudent') + $active | Sort-Object -Unique)
+    # Profils de l'usage choisi (Jeu ou Bureautique) : un PC de bureau ne se voit pas reprocher les réglages de jeu.
+    $watched = @(@(Get-WOProfileIds 'full') + @(Get-WOProfileIds 'safe') + $active | Sort-Object -Unique)
     return @($watched | Where-Object { $rolled -notcontains $_ })
 }
 

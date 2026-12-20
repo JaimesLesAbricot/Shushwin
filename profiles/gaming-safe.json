@@ -1,6 +1,8 @@
 {
-  "name": "Prudent",
-  "description": "Réglages verts uniquement : sans effet de bord connu, utilisable sur n'importe quel PC.",
+  "usage": "gaming",
+  "level": "safe",
+  "name": "Jeu · Prudent",
+  "description": "Réglages verts uniquement, réglages de jeu compris : sans effet de bord connu, pour n'importe quel PC de jeu.",
   "tweaks": [
     "PRIV-01", "PRIV-02", "PRIV-03", "PRIV-04", "PRIV-05", "PRIV-06", "PRIV-07", "PRIV-08", "PRIV-11", "PRIV-12", "PRIV-14", "PRIV-15", "PRIV-16", "PRIV-17", "PRIV-18", "PRIV-19", "PRIV-20", "PRIV-21", "PRIV-23", "PRIV-24", "PRIV-25",
     "IA-01", "IA-02", "IA-03", "IA-04", "IA-06", "IA-08", "IA-09", "IA-10", "IA-11", "IA-12", "IA-13",

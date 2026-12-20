@@ -14,6 +14,56 @@ $script:WO = @{
     Stats          = @{ Applied = 0; Skipped = 0; Simulated = 0; Failed = 0; Refused = 0 }
 }
 
+# Usage du PC : gaming (jeu, anti-triche) ou office (bureautique, travail). Choisi au premier lancement du menu,
+# gardé dans backups\settings.json (conservé par les mises à jour), forcé par -Usage.
+$script:WOUsage = 'gaming'
+
+# ---------------------------------------------------------------- Préférences
+
+function Get-WOSettings {
+    $f = Join-Path $script:WO.Root 'backups\settings.json'
+    if (-not $script:WO.Root -or -not (Test-Path -LiteralPath $f)) { return [pscustomobject]@{} }
+    try { return (Read-WOJson $f) } catch { return [pscustomobject]@{} }
+}
+
+function Set-WOSetting {
+    param([string]$Name, $Value)
+    $s = [ordered]@{}
+    foreach ($p in (Get-WOSettings).PSObject.Properties) { $s[$p.Name] = $p.Value }
+    $s[$Name] = $Value
+    $dir = Join-Path $script:WO.Root 'backups'
+    if (-not (Test-Path -LiteralPath $dir)) { $null = New-Item -ItemType Directory -Path $dir -Force }
+    Save-WOJson -Object $s -Path (Join-Path $dir 'settings.json')
+}
+
+function Test-WOGaming { return ($script:WOUsage -eq 'gaming') }
+
+# ---------------------------------------------------------------- Profils (usage × niveau)
+# Fichiers profiles\<usage>-<niveau>.json : gaming-safe, gaming-full, office-safe, office-full.
+# Les anciens noms (Prudent, Complet) et les noms anglais (Safe, Full, Gaming, Office) sont acceptés.
+
+function ConvertTo-WOUsage([string]$Name) {
+    switch -regex ($Name) {
+        '^(jeu|gaming)$' { return 'gaming' }
+        '^(bureau|bureautique|office)$' { return 'office' }
+        default { throw "Usage inconnu : $Name (Jeu ou Bureau)" }
+    }
+}
+
+function ConvertTo-WOLevel([string]$Name) {
+    switch -regex ($Name) {
+        '^(prudent|safe)$' { return 'safe' }
+        '^(complet|full)$' { return 'full' }
+        default { throw "Profil inconnu : $Name (Prudent ou Complet)" }
+    }
+}
+
+function Get-WOProfileIds {
+    param([string]$Level, [string]$Usage = $script:WOUsage)
+    $f = Join-Path $script:WO.Root ('profiles\{0}-{1}.json' -f (ConvertTo-WOUsage $Usage), (ConvertTo-WOLevel $Level))
+    return @((Read-WOJson $f).tweaks)
+}
+
 # ---------------------------------------------------------------- Journal
 
 function Write-WOLog {

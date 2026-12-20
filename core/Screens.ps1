@@ -107,8 +107,9 @@ function Start-WOScanScreen {
 function Start-WOProfileScreen {
     param($Catalog, [string]$Name)
     $tweaks = @(Select-WOTweaks $Catalog $Name @() @())
+    $title = Get-WOProfileTitle $Name
     # Après une application, nouvelle analyse : le bilan montre ce qui a vraiment pris (et ce qui reste).
-    while (Invoke-WOPlan "Profil $Name" (Start-WOScanScreen "Profil $Name" $tweaks)) { }
+    while (Invoke-WOPlan $title (Start-WOScanScreen $title $tweaks)) { }
 }
 
 # ---------------------------------------------------------------- Vérification

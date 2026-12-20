@@ -1,0 +1,21 @@
+{
+  "usage": "office",
+  "level": "full",
+  "name": "Bureautique · Complet",
+  "description": "Verts et orange validés, sans les réglages de jeu : pour un PC de travail ou de bureautique.",
+  "tweaks": [
+    "PRIV-01", "PRIV-02", "PRIV-03", "PRIV-04", "PRIV-05", "PRIV-06", "PRIV-07", "PRIV-08", "PRIV-09", "PRIV-10", "PRIV-11", "PRIV-12", "PRIV-13", "PRIV-14", "PRIV-15", "PRIV-16", "PRIV-17", "PRIV-18", "PRIV-19", "PRIV-20", "PRIV-21", "PRIV-22", "PRIV-23", "PRIV-24", "PRIV-25",
+    "IA-01", "IA-02", "IA-03", "IA-04", "IA-05", "IA-06", "IA-07", "IA-08", "IA-09", "IA-10", "IA-11", "IA-12", "IA-13",
+    "APP-01", "APP-02", "APP-04", "APP-06", "APP-07", "APP-08", "APP-09",
+    "SVC-01", "SVC-02", "SVC-03", "SVC-04", "SVC-05", "SVC-06", "SVC-07", "SVC-08", "SVC-09", "SVC-10",
+    "WU-01", "WU-03", "WU-04", "WU-05", "WU-06", "WU-08",
+    "PERF-05", "PERF-06", "PERF-07", "PERF-08", "PERF-09", "PERF-14", "PERF-16", "PERF-17", "PERF-18",
+    "UI-01", "UI-02", "UI-03", "UI-04", "UI-05", "UI-06", "UI-07", "UI-08", "UI-09", "UI-11", "UI-12", "UI-13", "UI-14", "UI-15", "UI-16", "UI-17",
+    "NET-01", "NET-03", "NET-04", "NET-05",
+    "CLEAN-01", "CLEAN-02", "CLEAN-03", "CLEAN-05", "CLEAN-06", "CLEAN-07", "CLEAN-09", "CLEAN-10", "CLEAN-11",
+    "DRV-01", "DRV-02", "DRV-03", "DRV-04",
+    "TIER-01", "TIER-02", "TIER-03", "TIER-04",
+    "TEL-01", "TEL-02", "TEL-03",
+    "SEC-01", "SEC-02", "SEC-03", "SEC-04", "SEC-05", "SEC-06", "SEC-07", "SEC-08", "SEC-09", "SEC-10", "SEC-11", "SEC-12"
+  ]
+}

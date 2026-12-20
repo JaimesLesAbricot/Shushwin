@@ -236,10 +236,20 @@ function Get-WOSessions {
     return $list
 }
 
+function Get-WOUsageLabel {
+    if (Test-WOGaming) { return 'Jeu' } return 'Bureautique'
+}
+
+function Get-WOProfileTitle {
+    # « Jeu · Prudent », « Bureautique · Complet »…
+    param([string]$Level)
+    return ('{0} · {1}' -f (Get-WOUsageLabel), $(if ((ConvertTo-WOLevel $Level) -eq 'safe') { 'Prudent' } else { 'Complet' }))
+}
+
 function Get-WOProfileLabel {
     param([string]$Id, $Profiles)
-    if ($Profiles.Prudent -contains $Id) { return 'Prudent' }
-    if ($Profiles.Complet -contains $Id) { return 'Complet' }
+    if ($Profiles.safe -contains $Id) { return 'Prudent' }
+    if ($Profiles.full -contains $Id) { return 'Complet' }
     return 'hors profil'
 }
 

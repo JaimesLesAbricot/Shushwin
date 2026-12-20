@@ -12,7 +12,7 @@
       ]
     },
     {
-      "id": "WU-02", "title": "Pilotes exclus de Windows Update", "risk": "orange", "reversible": "oui",
+      "id": "WU-02", "usage": "gaming", "title": "Pilotes exclus de Windows Update", "risk": "orange", "reversible": "oui",
       "actions": [
         { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "ExcludeWUDriversInQualityUpdate", "kind": "DWord", "value": 1 }
       ]
@@ -40,7 +40,7 @@
       "actions": [ { "type": "script", "name": "MicrosoftUpdateOff" } ]
     },
     {
-      "id": "WU-07", "title": "Heures d'activité de 10 h à 3 h (pas de redémarrage de mise à jour pendant)", "risk": "vert", "reversible": "oui",
+      "id": "WU-07", "usage": "gaming", "title": "Heures d'activité de 10 h à 3 h (pas de redémarrage de mise à jour pendant)", "risk": "vert", "reversible": "oui",
       "note": "17 heures sur les 18 permises ; les mises à jour s'installent la nuit",
       "actions": [
         { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "kind": "DWord",
