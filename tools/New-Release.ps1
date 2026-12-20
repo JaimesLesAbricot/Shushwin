@@ -28,7 +28,7 @@ try {
     $tag = "v$version"
 
     if (@(& git.exe status --porcelain).Count) { throw 'des changements ne sont pas commités.' }
-    & git.exe fetch -q origin 2>$null
+    $null = & cmd.exe /c "git fetch -q origin >nul 2>&1"
     if ((& git.exe rev-parse HEAD) -ne (& git.exe rev-parse origin/main)) { throw 'main n''est pas à jour sur GitHub : pousse d''abord (git push).' }
     if (@(& git.exe tag --list $tag).Count) { throw "l'étiquette $tag existe déjà : monte la version dans VERSION." }
 
@@ -60,8 +60,9 @@ irm https://github.com/JaimesLesAbricot/Shushwin/releases/latest/download/get.ps
     $notesFile = Join-Path $dist 'notes.md'
     [IO.File]::WriteAllText($notesFile, $body, (New-Object Text.UTF8Encoding $false))
     Write-Host "  > Release $tag" -ForegroundColor Cyan
+    $ErrorActionPreference = 'Continue'
     & $gh release create $tag $zip (Join-Path $root 'install.ps1') (Join-Path $root 'get.ps1') --repo JaimesLesAbricot/Shushwin --title "Shushwin $version" --notes-file $notesFile --target main
     if ($LASTEXITCODE -ne 0) { throw 'gh release create a échoué.' }
-    & git.exe fetch -q --tags origin 2>$null
+    $null = & cmd.exe /c "git fetch -q --tags origin >nul 2>&1"
 }
 finally { Pop-Location }
