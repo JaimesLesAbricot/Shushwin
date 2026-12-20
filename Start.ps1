@@ -302,19 +302,24 @@ function Start-WOCheck {
     $script:WO.DryRun = $true
     New-WOSession 'verification'
     Write-WOLog "Shushwin - vérification du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE
-    $statuses = @(Get-WOStatusScan (Get-WOCheckTweaks (Get-WOCatalog)))
-    $r = Save-WOCheckResult $statuses
+    $catalog = @(Get-WOCatalog)
+    $watched = @(Get-WOWatchedIds)
+    $statuses = @(Get-WOStatusScan (Get-WOCheckTweaks $catalog $watched))
+    $cleanups = @(Get-WOStatusScan (Get-WOCleanupTweaks $catalog $watched))
+    $r = Save-WOCheckResult $statuses $cleanups
+    $p = Split-WOCheckStatuses $statuses $r $cleanups
     $c = Get-WOCounts $statuses
-    Write-WOLog ('{0} en place, {1} à faire, {2} non concernés, {3} lecture seule' -f $c.done, $c.todo, $c.skip, $c.info) INFO
+    Write-WOLog ('{0} en place, {1} à faire, {2} à lire en admin, {3} non concernés' -f $c.done, $c.todo, $c.unknown, $c.skip) INFO
     if ($r.First) { Write-WOLog 'Première vérification : référence enregistrée. Les suivantes signaleront ce qui aura été défait.' INFO }
-    foreach ($st in $statuses) {
-        if ($r.Drift -contains $st.Tweak.id) { Write-WOLog "  défait : $($st.Tweak.id)  $($st.Tweak.title)" WARN }
+    foreach ($st in $p.Drift) { Write-WOLog "  défait : $($st.Tweak.id)  $($st.Tweak.title)" WARN }
+    foreach ($st in $p.Todo) { Write-WOLog "  pas encore appliqué : $($st.Tweak.id)  $($st.Tweak.title)" SIM }
+    foreach ($st in $p.Unread) {
+        $why = if ($r.Baseline -contains $st.Tweak.id) { 'en place au dernier contrôle admin' } else { 'jamais lu en admin' }
+        Write-WOLog "  à lire en admin ($why) : $($st.Tweak.id)  $($st.Tweak.title)" SKIP
     }
-    foreach ($st in $statuses) {
-        if ($st.State -eq 'todo' -and $r.Drift -notcontains $st.Tweak.id) { Write-WOLog "  pas encore appliqué : $($st.Tweak.id)  $($st.Tweak.title)" SIM }
-        elseif ($st.State -eq 'unknown') { Write-WOLog "  à vérifier en admin : $($st.Tweak.id)  $($st.Tweak.title)" SKIP }
-    }
+    foreach ($st in $p.Cleanups) { Write-WOLog "  nettoyage possible ($(Get-WOCleanupGain $st)) : $($st.Tweak.id)  $($st.Tweak.title)" INFO }
     if ($r.Drift.Count) { Write-WOLog ('Pour réappliquer : .\Start.ps1 -Id {0}' -f ($r.Drift -join ',')) INFO }
+    if ($p.Cleanups.Count) { Write-WOLog ('Pour nettoyer : .\Start.ps1 -Id {0}' -f (($p.Cleanups | ForEach-Object { $_.Tweak.id }) -join ',')) INFO }
     Write-WOLog "Journal : $($script:WO.LogFile)" INFO
 }
 

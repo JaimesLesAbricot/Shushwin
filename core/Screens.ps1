@@ -7,11 +7,15 @@ function Write-WOGauge {
     $w = Get-WOWidth
     $c = Get-WOCounts $Statuses
     Write-Host ''
-    Write-Host ('  ' + (Get-WOBar @($c.done, $c.todo, $c.skip, $c.info) @('ok', 'todo', 'faint', 'dim') $w '█' '░'))
+    Write-Host ('  ' + (Get-WOBar @($c.done, $c.todo, $c.unknown, $c.skip, $c.info) @('ok', 'todo', 'warn', 'faint', 'dim') $w '█' '░'))
     Write-Host ''
-    $legend = @(@('ok', $c.done, 'en place'), @('todo', $c.todo, 'à faire'), @('faint', $c.skip, 'non concernés'), @('dim', $c.info, 'lecture seule'))
+    # Seuls les compteurs non nuls sont légendés (en place et à faire restent toujours affichés).
+    $legend = @(@('ok', $c.done, 'en place'), @('todo', $c.todo, 'à faire'), @('warn', $c.unknown, 'à lire en admin'), @('faint', $c.skip, 'non concernés'), @('dim', $c.info, 'lecture seule'))
     $line = ''
-    foreach ($l in $legend) { $line += (Ink '● ' $l[0]) + (Ink ([string]$l[1]) 'text!') + ' ' + (Ink $l[2] 'dim') + '      ' }
+    foreach ($l in $legend) {
+        if (-not $l[1] -and $l[2] -notin 'en place', 'à faire') { continue }
+        $line += (Ink '● ' $l[0]) + (Ink ([string]$l[1]) 'text!') + ' ' + (Ink $l[2] 'dim') + '      '
+    }
     Write-Host ('  ' + $line)
 }
 
@@ -19,7 +23,8 @@ function Write-WOTweakLine {
     param($Status)
     $t = $Status.Tweak
     $w = Get-WOWidth
-    $detail = if ($Status.State -eq 'unknown') { 'à vérifier' } elseif ($Status.Pending -eq 1) { '1 changement' } else { "$($Status.Pending) changements" }
+    $detail = if (Test-WOCleanupTweak $t) { Get-WOCleanupGain $Status }
+              elseif ($Status.State -eq 'unknown') { 'à lire en admin' } elseif ($Status.Pending -eq 1) { '1 changement' } else { "$($Status.Pending) changements" }
     $titleW = $w - 2 - 10 - 10 - 14
     $pill = Ink (' ' + $t.risk.ToUpper()).PadRight(8) 'ink!' $script:WORiskInk[$t.risk]
     Write-Host ('  ' + (Ink '◆ ' 'todo') + (Ink $t.id.PadRight(10) 'todo!') + (Ink (Format-WOFit $t.title $titleW) 'text') + $pill + '  ' + (Ink $detail $(if ($Status.State -eq 'unknown') { 'warn' } else { 'dim' })))
@@ -44,7 +49,7 @@ function Invoke-WOPlan {
             foreach ($st in $todo) { Write-WOTweakLine $st }
             if ($unknown.Count -and -not $script:WOSys.IsAdmin) {
                 Write-Host ''
-                Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink ('{0} réglage(s) « à vérifier » ne se lisent qu''en admin : contrôlés à l''application, sautés si déjà en place.' -f $unknown.Count) 'dim'))
+                Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink ('{0} élément(s) « à lire en admin » : Windows ne les laisse pas lire sans droits ; contrôlés à l''application, sautés si déjà en place.' -f $unknown.Count) 'dim'))
             }
         }
         else {
@@ -102,57 +107,107 @@ function Start-WOScanScreen {
 function Start-WOProfileScreen {
     param($Catalog, [string]$Name)
     $tweaks = @(Select-WOTweaks $Catalog $Name @() @())
-    $null = Invoke-WOPlan "Profil $Name" (Start-WOScanScreen "Profil $Name" $tweaks)
+    # Après une application, nouvelle analyse : le bilan montre ce qui a vraiment pris (et ce qui reste).
+    while (Invoke-WOPlan "Profil $Name" (Start-WOScanScreen "Profil $Name" $tweaks)) { }
 }
 
 # ---------------------------------------------------------------- Vérification
 
+function Write-WOCleanupLine {
+    # Nettoyage proposé : identifiant, titre, ce qu'il rapporterait (place, éléments), risque.
+    param($Status)
+    $t = $Status.Tweak
+    $w = Get-WOWidth
+    $gain = Get-WOCleanupGain $Status
+    $titleW = $w - 2 - 10 - 10 - 18
+    $pill = Ink (' ' + $t.risk.ToUpper()).PadRight(8) 'ink!' $script:WORiskInk[$t.risk]
+    Write-Host ('  ' + (Ink '◇ ' 'cyan') + (Ink $t.id.PadRight(10) 'cyan!') + (Ink (Format-WOFit $t.title $titleW) 'text') + $pill + '  ' + (Ink $gain $(if ($Status.State -eq 'unknown') { 'warn' } else { 'soft' })))
+}
+
+function Get-WOCheckScan {
+    # Analyse de l'écran V : réglages suivis puis nettoyages, une seule barre de progression.
+    param($Catalog)
+    $watched = @(Get-WOWatchedIds)
+    $tweaks = @(Get-WOCheckTweaks $Catalog $watched)
+    $cleanups = @(Get-WOCleanupTweaks $Catalog $watched)
+    $all = @(Start-WOScanScreen 'Vérification' @($tweaks + $cleanups))
+    $n = $tweaks.Count
+    $st = if ($n) { @($all[0..($n - 1)]) } else { @() }
+    $cl = if ($all.Count -gt $n) { @($all[$n..($all.Count - 1)]) } else { @() }
+    $r = Save-WOCheckResult $st $cl
+    return [pscustomobject]@{ Statuses = $st; Result = $r; Parts = (Split-WOCheckStatuses $st $r $cl) }
+}
+
 function Start-WOCheckScreen {
     param($Catalog)
-    $statuses = @(Start-WOScanScreen 'Vérification' @(Get-WOCheckTweaks $Catalog))
-    $r = Save-WOCheckResult $statuses
+    $scan = Get-WOCheckScan $Catalog
     while ($true) {
-        $drift = @($statuses | Where-Object { $r.Drift -contains $_.Tweak.id })
-        $todo = @($statuses | Where-Object { $_.State -in 'todo', 'unknown' -and $r.Drift -notcontains $_.Tweak.id })
+        $r = $scan.Result
+        $p = $scan.Parts
+        $statuses = $scan.Statuses
         $c = Get-WOCounts $statuses
-        $sub = if ($r.First) { 'première vérification' } else { 'depuis le ' + ([datetime]$r.Previous).ToString('dd/MM/yyyy HH:mm') }
+        $sub = if ($r.First) { 'première vérification' } else { 'précédente : ' + ([datetime]$r.Previous).ToString('dd/MM/yyyy HH:mm') }
         Write-WOTitle 'Vérification' $sub
         Write-WOGauge $statuses
 
+        # Verdict en une ligne, avant le détail.
         Write-Host ''
         if ($r.First) {
             Write-Host ('  ' + (Ink '● ' 'cyan') + (Ink ('Référence enregistrée : {0} réglages en place. Les prochaines vérifications signaleront ceux que Windows aura défaits.' -f $c.done) 'dim'))
         }
-        elseif ($drift.Count) {
-            Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink ('{0} réglage(s) en place avant ne le sont plus (mise à jour de Windows, logiciel ou changement manuel).' -f $drift.Count) 'warn'))
+        elseif ($p.Drift.Count) {
+            Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink ('{0} réglage(s) en place avant ne le sont plus (mise à jour de Windows, logiciel ou changement manuel).' -f $p.Drift.Count) 'warn'))
         }
         else {
             Write-Host ('  ' + (Ink '✓ ' 'ok!') + (Ink 'Rien n''a été défait : tout ce qui était en place l''est toujours.' 'ok'))
         }
-        if ($drift.Count) {
-            Write-WOSection 'Défaits' ([string]$drift.Count)
-            foreach ($st in $drift) { Write-WOTweakLine $st }
+
+        if ($p.Drift.Count) {
+            Write-WOSection 'Défaits' ([string]$p.Drift.Count)
+            foreach ($st in $p.Drift) { Write-WOTweakLine $st }
         }
-        if ($todo.Count) {
-            Write-WOSection 'Pas encore appliqués' ([string]$todo.Count)
-            foreach ($st in $todo) { Write-WOTweakLine $st }
-            if (@($todo | Where-Object { $_.State -eq 'unknown' }).Count -and -not $script:WOSys.IsAdmin) {
-                Write-Host ''
-                Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink 'Les réglages « à vérifier » ne se lisent qu''en admin.' 'dim'))
+        if ($p.Todo.Count) {
+            Write-WOSection 'Pas encore appliqués' ([string]$p.Todo.Count)
+            foreach ($st in $p.Todo) { Write-WOTweakLine $st }
+        }
+        if ($p.Unread.Count) {
+            Write-WOSection 'À lire en admin' ([string]$p.Unread.Count)
+            $w = Get-WOWidth
+            foreach ($st in $p.Unread) {
+                $seen = $r.Baseline -contains $st.Tweak.id
+                $why = if ($seen) { 'en place au dernier contrôle admin' } else { 'jamais lu en admin' }
+                Write-WORow @('○ ', 'warn', $st.Tweak.id.PadRight(10), 'text!', (Format-WOFit $st.Tweak.title ($w - 50)), 'soft', $why, $(if ($seen) { 'dim' } else { 'warn' })) $w
+            }
+            Write-Host ''
+            Write-Host ('  ' + (Ink '↳ ' 'faint') + (Ink 'Sans droits admin, Windows ne laisse pas les lire. Pour un contrôle complet : touche A de l''accueil, puis V.' 'dim'))
+        }
+        if ($p.Cleanups.Count -or $p.CleanOk.Count) {
+            Write-WOSection 'Nettoyages' $(if ($p.Cleanups.Count) { '{0} possible(s)' -f $p.Cleanups.Count } else { 'rien à nettoyer' })
+            Write-Host ('  ' + (Ink 'Ils ne sont pas des réglages : les fichiers reviennent avec le temps, ils ne comptent donc ni en place ni défaits.' 'dim'))
+            Write-Host ''
+            foreach ($st in $p.Cleanups) { Write-WOCleanupLine $st }
+            if ($p.CleanOk.Count) {
+                Write-Host ('  ' + (Ink '✓ ' 'ok') + (Ink ('Rien à faire : ' + (($p.CleanOk | ForEach-Object { $_.Tweak.id }) -join ', ')) 'dim'))
             }
         }
 
+        # « Tout le reste » : défaits, pas encore appliqués et illisibles jamais vus en place ; sans les nettoyages.
+        $rest = @($p.Drift + $p.Todo + $p.UnreadNew)
         Write-WOSection 'Actions'
         $keys = @('R')
-        if ($drift.Count) { Write-WOAction 'D' ('Défaits ({0})' -f $drift.Count) 'les réappliquer : bilan puis application (accord admin)' 'pink'; $keys += 'D' }
-        if ($drift.Count + $todo.Count) { Write-WOAction 'T' ('Tout le reste ({0})' -f ($drift.Count + $todo.Count)) 'défaits + pas encore appliqués' 'cyan'; $keys += 'T' }
+        if ($p.Drift.Count) { Write-WOAction 'D' ('Défaits ({0})' -f $p.Drift.Count) 'les réappliquer : bilan puis application' 'pink'; $keys += 'D' }
+        if ($rest.Count -gt $p.Drift.Count) { Write-WOAction 'T' ('Réglages restants ({0})' -f $rest.Count) 'défaits, pas encore appliqués et jamais lus en admin' 'cyan'; $keys += 'T' }
+        if ($p.Cleanups.Count) { Write-WOAction 'N' ('Nettoyer ({0})' -f $p.Cleanups.Count) 'bilan des nettoyages, puis lancement (non réversible)' 'cyan'; $keys += 'N' }
         Write-WOAction 'R' 'Retour' '' 'faint'
-        Write-WOFooter 'Échap pour revenir' 'Shushwin › Vérification'
-        switch (Read-WOKey '' $keys) {
-            'D' { if (Invoke-WOPlan 'Réglages défaits' $drift) { return } }
-            'T' { if (Invoke-WOPlan 'Tout ce qui reste' @($drift + $todo)) { return } }
+        Write-WOFooter 'Échap pour revenir · après une application, la vérification est refaite' 'Shushwin › Vérification'
+        $applied = switch (Read-WOKey '' $keys) {
+            'D' { Invoke-WOPlan 'Réglages défaits' $p.Drift }
+            'T' { Invoke-WOPlan 'Réglages restants' $rest }
+            'N' { Invoke-WOPlan 'Nettoyages' $p.Cleanups }
             'R' { return }
         }
+        # Après une application, on revérifie : l'écran montre l'état réel, pas celui d'avant.
+        if ($applied) { $scan = Get-WOCheckScan $Catalog }
     }
 }
 
@@ -178,9 +233,10 @@ function Start-WOBrowser {
             $items = @($Catalog | Where-Object { $_.module -eq $m })
             $c = Get-WOCounts @($items | ForEach-Object { $statuses[$_.id] })
             $chosen = @($items | Where-Object { $selected.Contains($_.id) }).Count
-            $bar = Get-WOBar @($c.done, $c.todo, $c.skip, $c.info) @('ok', 'todo', 'faint', 'dim') 14 '■' '·'
+            $bar = Get-WOBar @($c.done, $c.todo, $c.unknown, $c.skip, $c.info) @('ok', 'todo', 'warn', 'faint', 'dim') 14 '■' '·'
             $frac = ('{0}/{1}' -f $c.done, $items.Count).PadRight(8)
-            Write-Host ('  ' + (Ink ([string]($i + 1)).PadLeft(2) 'violet!') + '  ' + (Ink $m.PadRight(8) 'text!') + (Ink (Format-WOFit $items[0].moduleTitle $themeW) 'soft') + $bar + '  ' + (Ink $frac 'dim') + (Ink ([string]$c.todo).PadLeft(9) $(if ($c.todo) { 'todo!' } else { 'faint' })) + (Ink ([string]$chosen).PadLeft(9) $(if ($chosen) { 'pink!' } else { 'faint' })))
+            $left = $c.todo + $c.unknown
+            Write-Host ('  ' + (Ink ([string]($i + 1)).PadLeft(2) 'violet!') + '  ' + (Ink $m.PadRight(8) 'text!') + (Ink (Format-WOFit $items[0].moduleTitle $themeW) 'soft') + $bar + '  ' + (Ink $frac 'dim') + (Ink ([string]$left).PadLeft(9) $(if ($left) { 'todo!' } else { 'faint' })) + (Ink ([string]$chosen).PadLeft(9) $(if ($chosen) { 'pink!' } else { 'faint' })))
         }
         $pairs = @(('1-{0}' -f $modules.Count), 'ouvrir un module')
         if ($selected.Count) { $pairs += @('V', ('valider ({0})' -f $selected.Count), 'E', 'effacer') }

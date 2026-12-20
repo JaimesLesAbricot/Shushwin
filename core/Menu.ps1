@@ -6,7 +6,7 @@ $script:WORiskInk = @{ vert = 'ok'; orange = 'warn'; rouge = 'err' }
 $script:WOStateInk = @{
     done    = @('en place', 'ok')
     todo    = @('à faire', 'todo')
-    unknown = @('à vérifier', 'warn')
+    unknown = @('à lire en admin', 'warn')
     skip    = @('non concerné', 'faint')
     info    = @('lecture seule', 'dim')
     refused = @('refusé', 'err')
@@ -98,6 +98,7 @@ function Show-WOMainMenu {
         , @('CPU      ', 'dim', (Get-WOShortCpu), 'text')
         , @('GPU      ', 'dim', (Get-WOShortGpus), 'text')
         , @('Windows  ', 'dim', ('11 {0} {1}' -f (Get-WOEditionName), $s.DisplayVersion), 'text', (' · {0}.{1} · {2}' -f $s.Build, $s.UBR, $(if ($s.IsInsider) { 'Insider' } else { 'stable' })), 'dim')
+        , $(if ($s.IsAdmin) { @('Droits   ', 'dim', 'administrateur', 'ok') } else { @('Droits   ', 'dim', 'standard', 'warn', ' · A pour tout lire', 'dim') })
     )
     $faceit = @(Get-WOFaceitLines $script:WOGuard ($rw - 4))
     $h = [Math]::Max($sysLines.Count, $faceit.Count)
@@ -111,20 +112,20 @@ function Show-WOMainMenu {
         '{0:dd/MM/yyyy HH:mm} · {1} modification(s) · {2}{3}' -f $l.Date, $l.Changes, (Format-WOIdList $l.Tweaks 3), $(if ($l.RolledBack) { ' · annulée' } else { '' })
     }
     else { 'aucune pour l''instant' }
-    $rights = if ($s.IsAdmin) { @('administrateur', 'ok') } else { @('standard (A : admin)', 'warn') }
-    $rightLen = 8 + $rights[0].Length
-    # La ligne tient toujours sur une seule ligne : le texte de gauche est raccourci si la fenêtre est étroite.
-    $room = $w - $rightLen - 2 - 24
-    if ($lastText.Length -gt $room) { $lastText = (Format-WOFit $lastText $room).TrimEnd() }
-    $leftLen = 2 + 22 + $lastText.Length
     Write-Host ''
-    Write-Host ('  ' + (Join-WOParts @('▸ ', 'violet', 'Dernière application  ', 'dim', $lastText, 'soft')) + (' ' * [Math]::Max(2, $w - $leftLen - $rightLen)) + (Join-WOParts @('Droits  ', 'dim', $rights[0], $rights[1])))
+    # Les droits sont dans le cadre Machine : chaque ligne d'état a toute la largeur.
+    Write-Host ('  ' + (Join-WOParts @('▸ ', 'violet', 'Dernière application  ', 'dim', (Format-WOFit $lastText ($w - 26)).TrimEnd(), 'soft')))
     $chk = Read-WOCheckState
     if ($chk) {
         $when = try { ([datetime]$chk.checked).ToString('dd/MM/yyyy HH:mm') } catch { '?' }
         $nd = @($chk.drift | Where-Object { $_ }).Count
-        $res = if ($nd) { @(('{0} réglage(s) défait(s) : {1}' -f $nd, (Format-WOIdList @($chk.drift) 4)), 'warn') } else { @('tout ce qui était en place l''est toujours', 'ok') }
-        Write-Host ('  ' + (Join-WOParts @('▸ ', 'violet', 'Dernière vérification ', 'dim', "$when · ", 'soft', $res[0], $res[1]) ($w - 2)))
+        $res = if ($nd) { @(('{0} réglage(s) défait(s) : {1}' -f $nd, (Format-WOIdList @($chk.drift) 4)), 'warn') } else { @('rien de défait', 'ok') }
+        $ncl = [int]$chk.cleanups
+        $clean = if ($ncl) { @((' · {0} nettoyage(s) possible(s), {1}' -f $ncl, (Format-WOSize ([int64]$chk.cleanupBytes))), 'cyan') } else { @('', 'dim') }
+        Write-Host ('  ' + (Join-WOParts @('▸ ', 'violet', 'Dernière vérification ', 'dim', "$when · ", 'soft', $res[0], $res[1], $clean[0], $clean[1]) ($w - 2)))
+    }
+    else {
+        Write-Host ('  ' + (Join-WOParts @('▸ ', 'violet', 'Dernière vérification ', 'dim', 'jamais : touche V pour enregistrer la référence', 'warn') ($w - 2)))
     }
 
     Write-WOSection 'Optimiser'
@@ -132,7 +133,7 @@ function Show-WOMainMenu {
     Write-WOAction '2' 'Profil Complet' ('{0} réglages, taillé pour ce PC (jeu et dev)' -f $Profiles.Complet.Count)
     Write-WOAction '3' 'Choix libre' ('les {0} réglages, module par module, hors profil compris' -f $CatalogCount)
     Write-WOSection 'Outils'
-    Write-WOAction 'V' 'Vérifier' 'état de tes optimisations : en place, défaites par Windows, à faire' 'cyan'
+    Write-WOAction 'V' 'Vérifier' 'en place, défaites par Windows, à faire, nettoyages possibles' 'cyan'
     Write-WOAction '4' 'Rapport' 'garde-fous, pilotes, BIOS, stabilité, SSD, réseau, conseils CS2' 'cyan'
     Write-WOAction '5' 'Applications' 'installer des logiciels avec winget' 'cyan'
     Write-WOAction '6' 'Annuler' 'revenir sur une application précédente' 'cyan'
@@ -191,9 +192,9 @@ function Start-WOBackupsScreen {
         }
         Write-WOAction 'O' 'Ouvrir le dossier' 'backups dans l''Explorateur' 'cyan'
         Write-Host ''
-        Write-WOAction 'Q' 'Retour' '' 'faint'
+        Write-WOAction 'R' 'Retour' '' 'faint'
         Write-WOFooter 'une touche pour choisir · Échap pour revenir' 'Shushwin › Sauvegardes'
-        $keys = @('O', 'Q'); if ($plan.Count) { $keys += 'P' }
+        $keys = @('O', 'R'); if ($plan.Count) { $keys += 'P' }
         switch (Read-WOKey '' $keys) {
             'O' { Invoke-Item -LiteralPath (Join-Path $script:WO.Root 'backups') }
             'P' {
@@ -226,9 +227,9 @@ function Start-WOWidgetsGuide {
             Write-Host ('  ' + (Ink '✓ ' 'ok!') + (Ink 'La stratégie « Autoriser les widgets » est désactivée : IA-06 est complet.' 'ok'))
             Write-Host ('  ' + (Ink '  Si l''icône Widgets reste dans la barre des tâches, ferme puis rouvre ta session.' 'dim'))
             Write-Host ''
-            Write-WOAction 'Q' 'Retour' '' 'faint'
-            Write-WOFooter 'une touche pour choisir' 'Shushwin'
-            $null = Read-WOKey '' @('Q')
+            Write-WOAction 'R' 'Retour' '' 'faint'
+            Write-WOFooter 'Échap pour revenir' 'Shushwin › Widgets'
+            $null = Read-WOKey '' @('R')
             return
         }
         Write-Host ('  ' + (Ink 'Pourquoi à la main : ' 'dim') + (Ink 'Windows protège cette clé (pilote UCPD). PowerShell et reg.exe sont refusés, même en admin ; seul gpedit peut l''écrire.' 'soft'))
@@ -240,7 +241,7 @@ function Start-WOWidgetsGuide {
             @('Descendre dans l''arbre de gauche', 'Configuration ordinateur > Modèles d''administration > Composants Windows > Widgets (dossiers à déplier avec la flèche ; Widgets est vers le bas de la liste, par ordre alphabétique).'),
             @('Ouvrir le réglage', 'dans le volet de droite, double-cliquer sur « Autoriser les widgets » (état actuel : Non configuré).'),
             @('Le désactiver', 'cocher « Désactivé » en haut à gauche, puis cliquer sur OK. Surtout pas « Activé ».'),
-            @('Vérifier', 'fermer gpedit, revenir ici et appuyer sur R : l''écran doit passer à « fait ». Fermer et rouvrir la session pour que la barre des tâches suive.')
+            @('Vérifier', 'fermer gpedit, revenir ici et appuyer sur V : l''écran doit passer à « fait ». Fermer et rouvrir la session pour que la barre des tâches suive.')
         )
         $n = 1
         foreach ($s in $steps) {
@@ -253,11 +254,11 @@ function Start-WOWidgetsGuide {
 
         Write-WOSection 'Actions'
         Write-WOAction 'O' 'Ouvrir gpedit' 'Éditeur de stratégie de groupe locale, en administrateur' 'cyan'
-        Write-WOAction 'R' 'Revérifier' 'relit la stratégie après ton passage dans gpedit' 'cyan'
+        Write-WOAction 'V' 'Revérifier' 'relit la stratégie après ton passage dans gpedit' 'cyan'
         Write-Host ''
-        Write-WOAction 'Q' 'Retour' '' 'faint'
-        Write-WOFooter 'une touche pour choisir · Échap pour revenir' 'Shushwin'
-        switch (Read-WOKey '' @('O', 'R', 'Q')) {
+        Write-WOAction 'R' 'Retour' '' 'faint'
+        Write-WOFooter 'une touche pour choisir · Échap pour revenir' 'Shushwin › Widgets'
+        switch (Read-WOKey '' @('O', 'V', 'R')) {
             'O' {
                 $gp = Join-Path $env:SystemRoot 'System32\gpedit.msc'
                 if (-not (Test-Path -LiteralPath $gp)) {
@@ -274,7 +275,7 @@ function Start-WOWidgetsGuide {
                     }
                 }
             }
-            'R' { }
+            'V' { }
             default { return }
         }
     }

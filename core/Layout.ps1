@@ -245,10 +245,11 @@ function Get-WOProfileLabel {
 
 function Get-WOCounts {
     param([object[]]$Statuses)
-    $c = [ordered]@{ done = 0; todo = 0; skip = 0; info = 0 }
+    # todo : à faire (lu) ; unknown : illisible sans admin, compté à part pour ne pas gonfler « à faire ».
+    $c = [ordered]@{ done = 0; todo = 0; unknown = 0; skip = 0; info = 0 }
     foreach ($st in $Statuses) {
         switch ($st.State) {
-            'done' { $c.done++ } 'todo' { $c.todo++ } 'unknown' { $c.todo++ } 'skip' { $c.skip++ } default { $c.info++ }
+            'done' { $c.done++ } 'todo' { $c.todo++ } 'unknown' { $c.unknown++ } 'skip' { $c.skip++ } default { $c.info++ }
         }
     }
     return $c

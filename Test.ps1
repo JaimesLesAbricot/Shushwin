@@ -263,6 +263,71 @@ Test-Case 'Le cache des applis est vidé après usage' {
     $script:WOAppxCache = $null
 }
 
+# ---------------------------------------------------------------- Vérification (écran V)
+
+Group-Tests 'Vérification (écran V)'
+
+$checkCatalog = @($catalog | ForEach-Object { $t = $_.Tweak.PSObject.Copy(); $t | Add-Member module $_.Module -Force; $t })
+
+Test-Case 'Nettoyages et rapports reconnus, CLEAN-10 reste un réglage' {
+    $cleanups = @($checkCatalog | Where-Object { Test-WOCleanupTweak $_ } | ForEach-Object { $_.id })
+    $notClean = @($cleanups | Where-Object { $_ -notlike 'CLEAN-*' })
+    Assert-Empty $notClean 'réglages hors CLEAN vus comme nettoyages :'
+    Assert-True ($cleanups -notcontains 'CLEAN-10') 'CLEAN-10 (réversible) vu comme un nettoyage'
+    Assert-True ($cleanups -notcontains 'CLEAN-11') 'CLEAN-11 (rapport) vu comme un nettoyage'
+    Assert-True ($cleanups -contains 'CLEAN-01') 'CLEAN-01 non reconnu comme nettoyage'
+    $reports = @($checkCatalog | Where-Object { Test-WOReportTweak $_ } | ForEach-Object { $_.id })
+    Assert-True ($reports -contains 'CLEAN-11' -and $reports -contains 'DRV-03') 'rapports non reconnus'
+}
+
+Test-Case 'Vérification : réglages suivis sans nettoyages ni rapports, nettoyages à part' {
+    $watched = @($complet + $prudent | Sort-Object -Unique)
+    $check = @(Get-WOCheckTweaks $checkCatalog $watched | ForEach-Object { $_.id })
+    $clean = @(Get-WOCleanupTweaks $checkCatalog $watched | ForEach-Object { $_.id })
+    Assert-True ($check -contains 'CLEAN-10') 'CLEAN-10 absent de la vérification'
+    Assert-Empty @($check | Where-Object { $clean -contains $_ }) 'réglages à la fois vérifiés et nettoyés :'
+    Assert-Empty @($check | Where-Object { $watched -notcontains $_ }) 'réglages vérifiés hors profils :'
+    Assert-True ($check -notcontains 'CLEAN-11') 'un rapport est vérifié'
+    Assert-True ($clean.Count -gt 0 -and $clean -notcontains 'CLEAN-04') 'nettoyages suivis incorrects (CLEAN-04 est hors profil)'
+}
+
+Test-Case 'Illisible sans admin : ni à faire, ni défait, ni retiré de la référence' {
+    $mk = { param($id, $state, $size = 0) [pscustomobject]@{ Tweak = [pscustomobject]@{ id = $id }; State = $state; Size = [int64]$size; Items = 0 } }
+    $st = @((& $mk 'A' 'done'), (& $mk 'B' 'todo'), (& $mk 'C' 'unknown'), (& $mk 'D' 'unknown'), (& $mk 'E' 'todo'))
+    $res = [pscustomobject]@{ Drift = @('B'); Baseline = @('A', 'B', 'C') }
+    $cl = @((& $mk 'X' 'todo' 5MB), (& $mk 'Y' 'done'), (& $mk 'Z' 'unknown'))
+    $p = Split-WOCheckStatuses $st $res $cl
+    Assert-True (($p.Drift.Tweak.id -join ',') -eq 'B') "défaits : $($p.Drift.Tweak.id -join ',')"
+    Assert-True (($p.Todo.Tweak.id -join ',') -eq 'E') "à faire : $($p.Todo.Tweak.id -join ',')"
+    Assert-True (($p.Unread.Tweak.id -join ',') -eq 'C,D') "à lire en admin : $($p.Unread.Tweak.id -join ',')"
+    Assert-True (($p.UnreadNew.Tweak.id -join ',') -eq 'D') "jamais lus : $($p.UnreadNew.Tweak.id -join ',')"
+    Assert-True (($p.Cleanups.Tweak.id -join ',') -eq 'X,Z' -and ($p.CleanOk.Tweak.id -join ',') -eq 'Y') 'nettoyages mal rangés'
+    $c = Get-WOCounts $st
+    Assert-True ($c.todo -eq 2 -and $c.unknown -eq 2 -and $c.done -eq 1) "compteurs : $($c.todo) à faire, $($c.unknown) illisibles"
+    Assert-True ((Get-WOCleanupGain $cl[0]) -eq '≈ 5 Mo' -and (Get-WOCleanupGain $cl[2]) -eq 'à lire en admin') 'gain des nettoyages'
+}
+
+Test-Case 'Référence : un réglage illisible y reste, un réglage repassé à faire est défait' {
+    $mk = { param($id, $state, $size = 0) [pscustomobject]@{ Tweak = [pscustomobject]@{ id = $id }; State = $state; Size = [int64]$size; Items = 0 } }
+    $sandbox = Join-Path $env:TEMP ('Shushwin-Test-' + [guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Path (Join-Path $sandbox 'backups') -Force
+    $saved = $script:WO.Root
+    try {
+        $script:WO.Root = $sandbox
+        $r1 = Save-WOCheckResult @((& $mk 'A' 'done'), (& $mk 'B' 'done'))
+        Assert-True $r1.First 'première vérification non reconnue'
+        $r2 = Save-WOCheckResult @((& $mk 'A' 'unknown'), (& $mk 'B' 'todo')) @((& $mk 'X' 'todo' 3MB), (& $mk 'Y' 'todo'))
+        Assert-True (($r2.Drift -join ',') -eq 'B') "défaits : $($r2.Drift -join ',')"
+        Assert-True ($r2.Baseline -contains 'A') 'réglage illisible retiré de la référence'
+        $j = Read-WOCheckState
+        Assert-True ([int]$j.cleanups -eq 1 -and [int64]$j.cleanupBytes -eq 3MB) "nettoyages mesurés : $($j.cleanups), $($j.cleanupBytes) octets"
+    }
+    finally {
+        $script:WO.Root = $saved
+        Remove-Item -LiteralPath $sandbox -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # ---------------------------------------------------------------- Purge
 
 Group-Tests 'Purge des sauvegardes'

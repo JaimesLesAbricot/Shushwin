@@ -88,14 +88,14 @@ Pour appliquer ou annuler, Windows demande l'accord administrateur et l'opérati
 
 ## 🎛️ Le menu
 
-L'accueil résume le PC, l'état des exigences FACEIT (en vert ou en rouge), la dernière application et la dernière vérification.
+L'accueil résume le PC et les droits, l'état des exigences FACEIT (en vert ou en rouge), la dernière application et la dernière vérification (avec les nettoyages possibles). Dans chaque écran, `R` ou Échap revient en arrière.
 
 | Touche | Action | Détail |
 |:---:|---|---|
 | `1` | **Profil Prudent** | Réglages verts uniquement, sans effet de bord connu, pour n'importe quel PC. |
 | `2` | **Profil Complet** | Verts et orange validés, pensé pour un PC de jeu et de dev. |
 | `3` | **Choix libre** | Tous les réglages par module. On coche `1,3` ou `2-5`, `T` pour tout ce qui reste. |
-| `V` | **Vérifier** | En place, **défaits** par Windows, pas encore appliqués. `D` réapplique les défaits. |
+| `V` | **Vérifier** | En place, **défaits** par Windows, pas encore appliqués, à lire en admin. Les nettoyages sont proposés à part avec la place à gagner (`N`). `D` réapplique les défaits ; après une application, la vérification est refaite. |
 | `4` | **Rapport** | Garde-fous, sécurité, pilotes, BIOS, stabilité sur 30 jours, SSD et gros dossiers, démarrage, réseau, conseils CS2. `H` l'ouvre en HTML. |
 | `5` | **Applications** | Installation de logiciels avec winget. |
 | `6` | **Annuler** | Revenir sur une application précédente, avec date et réglages concernés. |
@@ -161,6 +161,7 @@ powershell -ExecutionPolicy Bypass -File .\Test.ps1 -Full   # + simulation compl
 | Catalogue | Identifiants uniques et bien préfixés, risques, actions, scripts existants, conditions connues |
 | Profils | Réglages existants, Prudent inclus dans Complet et **100 % vert** |
 | Garde-fous | Aucune action ne vise un élément protégé ; VBS, Secure Boot, FACEIT, Defender bien refusés |
+| Vérification | Nettoyages et rapports hors de la référence, CLEAN-10 vérifié, réglage illisible sans admin ni « à faire » ni défait |
 | Purge | Plan correct, dossiers d'application jamais touchés, rien hors de `backups\` |
 | Appliquer puis annuler | Moteur réel sur une clé jetable de `HKCU` : application, deuxième passage, annulation identique à l'origine |
 | Services et tâches | Tâche jetable désactivée puis réactivée ; faux service (en admin) changé puis remis, absents vus « en place » |

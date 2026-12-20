@@ -317,7 +317,8 @@ function Get-WOTweakStatus {
     # State : done (en place), todo (à faire), unknown (illisible), skip (condition non remplie),
     #         info (rapport seul), refused (bloqué par les garde-fous).
     param($Tweak)
-    $r = [pscustomobject]@{ Tweak = $Tweak; State = 'done'; Pending = 0; Done = 0; Unknown = 0; Refused = 0; Reason = $null }
+    # Size et Items : ce que rapporterait un nettoyage (octets à libérer, éléments à retirer), lus dans l'état.
+    $r = [pscustomobject]@{ Tweak = $Tweak; State = 'done'; Pending = 0; Done = 0; Unknown = 0; Refused = 0; Reason = $null; Size = [int64]0; Items = 0 }
     $unmet = @(@($Tweak.when) | Where-Object { $_ -and -not (Test-WOCondition $_) })
     if ($unmet.Count) {
         $r.State = 'skip'
@@ -331,7 +332,14 @@ function Get-WOTweakStatus {
             $h = $script:WOHandlers[$a.type]
             try {
                 $s = & $h.Get $a
-                if (& $h.IsDesired $a $s) { $r.Done++ } else { $r.Pending++ }
+                if (& $h.IsDesired $a $s) { $r.Done++ }
+                else {
+                    $r.Pending++
+                    if ($s -is [hashtable]) {
+                        if ($s.ContainsKey('size')) { $r.Size += [int64]$s.size }
+                        if ($s.ContainsKey('old')) { $r.Items += @($s.old).Count }
+                    }
+                }
             }
             catch { $r.Unknown++ }
         }
