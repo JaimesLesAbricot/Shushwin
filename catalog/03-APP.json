@@ -12,7 +12,7 @@
           "Microsoft.PowerAutomateDesktop", "Microsoft.Todos", "Microsoft.GetHelp", "Microsoft.WindowsFeedbackHub",
           "Microsoft.WindowsMaps", "Microsoft.ZuneMusic", "Microsoft.ZuneVideo", "Microsoft.YourPhone",
           "MicrosoftWindows.CrossDevice", "MicrosoftCorporationII.MicrosoftFamily", "MicrosoftCorporationII.QuickAssist",
-          "Microsoft.Windows.DevHome", "Microsoft.Office.OneNote", "Microsoft.MinecraftUWP", "Microsoft.Edge.GameAssist"
+          "Microsoft.Windows.DevHome", "Microsoft.Office.OneNote", "Microsoft.Edge.GameAssist"
         ] }
       ]
     },
