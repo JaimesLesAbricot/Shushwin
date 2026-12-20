@@ -39,7 +39,7 @@ function Expand-WOAction {
                         }
                         elseif (-not $script:WOWarnedDefault) {
                             $script:WOWarnedDefault = $true
-                            Write-WOLog 'Profil Default non monté (droits administrateur requis) : les nouveaux comptes ne sont pas couverts.' WARN
+                            Write-WOLog (T 'Profil Default non monté (droits administrateur requis) : les nouveaux comptes ne sont pas couverts.') WARN
                         }
                     }
                 }
@@ -63,9 +63,9 @@ $script:WOHandlers = @{}
 $script:WOHandlers['registry'] = @{
     Describe  = {
         param($a)
-        $where = switch ($a.hive) { 'default' { ' [profil Default]' } 'user' { ' [utilisateur]' } default { '' } }
-        if ($a.op -eq 'remove') { return "supprimer $($a.path)\$($a.name)$where" }
-        return "$($a.path)\$($a.name) = $(Expand-WOValue $a.value)$where"
+        $where = switch ($a.hive) { 'default' { (T ' [profil Default]') } 'user' { (T ' [utilisateur]') } default { '' } }
+        if ($a.op -eq 'remove') { return (T 'supprimer {0}\{1}{2}' $($a.path) $($a.name) $where) }
+        return (T '{0}\{1} = {2}{3}' $($a.path) $($a.name) $(Expand-WOValue $a.value) $where)
     }
     Get       = { param($a) Get-WORegState $a.path $a.name }
     IsDesired = {
@@ -92,7 +92,7 @@ $script:WOServiceStart = @{ 2 = 'Automatic'; 3 = 'Manual'; 4 = 'Disabled'; 0 = '
 $script:WOScStart = @{ Automatic = 'auto'; AutomaticDelayed = 'delayed-auto'; Manual = 'demand'; Disabled = 'disabled' }
 
 $script:WOHandlers['service'] = @{
-    Describe  = { param($a) "service $($a.name) -> $($a.startup)" }
+    Describe  = { param($a) (T 'service {0} -> {1}' $($a.name) $($a.startup)) }
     Get       = {
         param($a)
         $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$($a.name)"
@@ -117,14 +117,14 @@ $script:WOHandlers['service'] = @{
     Apply     = {
         param($a)
         $null = & sc.exe config $a.name start= $script:WOScStart[$a.startup]
-        if ($LASTEXITCODE -ne 0) { throw "sc.exe config a échoué (code $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { throw (T 'sc.exe config a échoué (code {0})' $LASTEXITCODE) }
         if ($a.stop) { Stop-Service -Name $a.name -Force -ErrorAction SilentlyContinue }
     }
     Restore   = {
         param($a, $s)
         if (-not $s.exists) { return }
         $null = & sc.exe config $a.name start= $script:WOScStart[$s.startup]
-        if ($LASTEXITCODE -ne 0) { throw "sc.exe config a échoué (code $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { throw (T 'sc.exe config a échoué (code {0})' $LASTEXITCODE) }
         if ($s.running) { Start-Service -Name $a.name -ErrorAction SilentlyContinue }
     }
 }
@@ -152,7 +152,7 @@ function Get-WOTaskState {
 }
 
 $script:WOHandlers['task'] = @{
-    Describe  = { param($a) "tâche $($a.path)$($a.name) -> désactivée" }
+    Describe  = { param($a) (T 'tâche {0}{1} -> désactivée' $($a.path) $($a.name)) }
     Get       = { param($a) Get-WOTaskState $a.path $a.name }
     IsDesired = { param($a, $s) return (-not $s.enabled) }
     Apply     = { param($a) $null = Disable-ScheduledTask -TaskPath $a.path -TaskName $a.name -ErrorAction Stop }
@@ -179,7 +179,7 @@ function Get-WOAppxCache {
 }
 
 $script:WOHandlers['appx'] = @{
-    Describe  = { param($a) "désinstaller l'appli $($a.name) (tous les utilisateurs + nouveaux comptes)" }
+    Describe  = { param($a) (T 'désinstaller l''appli {0} (tous les utilisateurs + nouveaux comptes)' $($a.name)) }
     Get       = {
         param($a)
         $state = @{ installed = $false; provisioned = $false; families = @(); fullNames = @() }
@@ -211,10 +211,10 @@ $script:WOHandlers['appx'] = @{
         foreach ($fam in @($s.families)) {
             try {
                 Add-AppxPackage -RegisterByFamilyName -MainPackage $fam -ErrorAction Stop
-                Write-WOLog "  réinstallée : $fam" OK
+                Write-WOLog (T '  réinstallée : {0}' $fam) OK
             }
             catch {
-                Write-WOLog "  $fam : à réinstaller depuis le Store -> ms-windows-store://pdp/?PFN=$fam" WARN
+                Write-WOLog (T '  {0} : à réinstaller depuis le Store -> ms-windows-store://pdp/?PFN={1}' $fam $fam) WARN
             }
         }
     }
@@ -233,7 +233,7 @@ $script:WOHandlers['script'] = @{
     Restore   = {
         param($a, $s)
         $c = $script:WOCustom[$a.name]
-        if (-not $c.Restore) { Write-WOLog "  $($a.name) : non réversible" WARN; return }
+        if (-not $c.Restore) { Write-WOLog (T '  {0} : non réversible' $($a.name)) WARN; return }
         & $c.Restore $a $s
     }
 }
@@ -250,14 +250,14 @@ function Invoke-WOTweaks {
     param([object[]]$Tweaks)
     $state = New-Object System.Collections.ArrayList
     $script:WOAppxCache = $null
-    $mode = if ($script:WO.DryRun) { 'Simulation, rien n''est modifié' } else { 'Application' }
-    Write-WOLog "$mode : $($Tweaks.Count) réglage(s)" TITLE
+    $mode = if ($script:WO.DryRun) { (T 'Simulation, rien n''est modifié') } else { (T 'Application') }
+    Write-WOLog (T '{0} : {1} réglage(s)' $mode $($Tweaks.Count)) TITLE
 
     foreach ($t in $Tweaks) {
-        Write-WOLog ("{0}  {1}  [risque {2}]" -f $t.id, $t.title, $t.risk) STEP
+        Write-WOLog ((T '{0}  {1}  [risque {2}]') -f $t.id, $t.title, (T $t.risk)) STEP
         $unmet = @(@($t.when) | Where-Object { $_ -and -not (Test-WOCondition $_) })
         if ($unmet.Count) {
-            Write-WOLog "  ignoré : condition non remplie ($($unmet -join ', '))" SKIP
+            Write-WOLog (T '  ignoré : condition non remplie ({0})' $($unmet -join ', ')) SKIP
             $script:WO.Stats.Skipped++
             continue
         }
@@ -267,7 +267,7 @@ function Invoke-WOTweaks {
                 try {
                     $why = Test-WOForbidden $a
                     if ($why) {
-                        Write-WOLog "  REFUSÉ par les garde-fous : $why" ERR
+                        Write-WOLog (T '  REFUSÉ par les garde-fous : {0}' $why) ERR
                         $script:WO.Stats.Refused++
                         continue
                     }
@@ -279,12 +279,12 @@ function Invoke-WOTweaks {
                     $desc = & $h.Describe $a
                     $before = & $h.Get $a
                     if (& $h.IsDesired $a $before) {
-                        Write-WOLog "  déjà en place : $desc" SKIP
+                        Write-WOLog (T '  déjà en place : {0}' $desc) SKIP
                         $script:WO.Stats.Skipped++
                         continue
                     }
                     if ($script:WO.DryRun) {
-                        Write-WOLog "  changerait : $desc" SIM
+                        Write-WOLog (T '  changerait : {0}' $desc) SIM
                         $script:WO.Stats.Simulated++
                         continue
                     }
@@ -292,15 +292,15 @@ function Invoke-WOTweaks {
                     [void]$state.Add([pscustomobject]@{ tweak = $t.id; time = (Get-Date -Format s); action = $a; before = $before })
                     Save-WOState $state
                     & $h.Apply $a
-                    Write-WOLog "  appliqué : $desc" OK
+                    Write-WOLog (T '  appliqué : {0}' $desc) OK
                     # Nettoyage mesuré : place réellement libérée, et ce qui reste (fichiers ouverts par un logiciel).
                     if ($before -is [hashtable] -and $before.ContainsKey('size')) {
                         try {
                             $after = & $h.Get $a
                             $freed = [Math]::Max([int64]0, [int64]$before.size - [int64]$after.size)
                             $script:WOFreed += $freed
-                            $rest = if ([int64]$after.size -ge 1MB) { " ; reste $(Format-WOSize ([int64]$after.size)) (fichiers en cours d'utilisation)" } else { '' }
-                            Write-WOLog "  libéré : $(Format-WOSize $freed)$rest" INFO
+                            $rest = if ([int64]$after.size -ge 1MB) { (T ' ; reste {0} (fichiers en cours d''utilisation)' $(Format-WOSize ([int64]$after.size))) } else { '' }
+                            Write-WOLog (T '  libéré : {0}{1}' $(Format-WOSize $freed) $rest) INFO
                         }
                         catch { }
                     }
@@ -309,11 +309,11 @@ function Invoke-WOTweaks {
                 }
                 catch {
                     if ($script:WO.DryRun -and -not $script:WOSys.IsAdmin) {
-                        Write-WOLog "  non vérifiable sans droits administrateur : $desc ($($_.Exception.Message))" WARN
+                        Write-WOLog (T '  non vérifiable sans droits administrateur : {0} ({1})' $desc $($_.Exception.Message)) WARN
                         $script:WO.Stats.Skipped++
                     }
                     else {
-                        Write-WOLog "  échec : $desc : $($_.Exception.Message)" ERR
+                        Write-WOLog (T '  échec : {0} : {1}' $desc $($_.Exception.Message)) ERR
                         $script:WO.Stats.Failed++
                     }
                 }
@@ -390,13 +390,13 @@ function Get-WOStatusScan {
 function Invoke-WORollback {
     param([string]$BackupDir)
     $file = Join-Path $BackupDir 'state.json'
-    if (-not (Test-Path -LiteralPath $file)) { throw "Aucun état sauvegardé dans $BackupDir" }
+    if (-not (Test-Path -LiteralPath $file)) { throw (T 'Aucun état sauvegardé dans {0}' $BackupDir) }
     $entries = @()
     foreach ($e in (Read-WOJson $file)) { $entries += $e }
     [array]::Reverse($entries)
-    Write-WOLog "Annulation : $($entries.Count) modification(s) de $BackupDir" TITLE
+    Write-WOLog (T 'Annulation : {0} modification(s) de {1}' $($entries.Count) $BackupDir) TITLE
     if (@($entries | Where-Object { $_.action.hive -eq 'default' }).Count) {
-        if (-not (Mount-WODefaultHive)) { Write-WOLog 'Profil Default non monté : ses valeurs ne seront pas restaurées.' WARN }
+        if (-not (Mount-WODefaultHive)) { Write-WOLog (T 'Profil Default non monté : ses valeurs ne seront pas restaurées.') WARN }
     }
     foreach ($e in $entries) {
         $h = $script:WOHandlers[$e.action.type]
@@ -404,11 +404,11 @@ function Invoke-WORollback {
             $desc = & $h.Describe $e.action
             if ($e.action.hive -eq 'default' -and -not $script:WO.DefaultMounted) { continue }
             & $h.Restore $e.action $e.before
-            Write-WOLog "  restauré ($($e.tweak)) : $desc" OK
+            Write-WOLog (T '  restauré ({0}) : {1}' $($e.tweak) $desc) OK
             $script:WO.Stats.Applied++
         }
         catch {
-            Write-WOLog "  échec de restauration ($($e.tweak)) : $($_.Exception.Message)" ERR
+            Write-WOLog (T '  échec de restauration ({0}) : {1}' $($e.tweak) $($_.Exception.Message)) ERR
             $script:WO.Stats.Failed++
         }
     }
@@ -425,22 +425,22 @@ function New-WORestorePoint {
         Set-WORegValue $srKey 'SystemRestorePointCreationFrequency' 'DWord' 0
         try {
             Checkpoint-Computer -Description $desc -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
-            Write-WOLog "Point de restauration créé : $desc" OK
+            Write-WOLog (T 'Point de restauration créé : {0}' $desc) OK
             return $true
         }
         catch {
-            Write-WOLog "Point de restauration impossible : $($_.Exception.Message)" WARN
-            if (Confirm-WO "La protection système semble désactivée sur $env:SystemDrive. L'activer maintenant") {
+            Write-WOLog (T 'Point de restauration impossible : {0}' $($_.Exception.Message)) WARN
+            if (Confirm-WO (T 'La protection système semble désactivée sur {0}. L''activer maintenant' $env:SystemDrive)) {
                 Enable-ComputerRestore -Drive "$env:SystemDrive\"
                 Checkpoint-Computer -Description $desc -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
-                Write-WOLog "Protection système activée et point de restauration créé : $desc" OK
+                Write-WOLog (T 'Protection système activée et point de restauration créé : {0}' $desc) OK
                 return $true
             }
             return $false
         }
     }
     catch {
-        Write-WOLog "Point de restauration impossible : $($_.Exception.Message)" WARN
+        Write-WOLog (T 'Point de restauration impossible : {0}' $($_.Exception.Message)) WARN
         return $false
     }
     finally {
@@ -480,5 +480,5 @@ function Export-WORegistryBackup {
         $out = Join-Path $script:WO.BackupDir ('registry\{0:D3}.reg' -f $i)
         $null = & reg.exe export $native $out /y 2>$null
     }
-    Write-WOLog "Clés de registre exportées : $i (dossier registry)" INFO
+    Write-WOLog (T 'Clés de registre exportées : {0} (dossier registry)' $i) INFO
 }

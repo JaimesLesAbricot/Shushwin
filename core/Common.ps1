@@ -14,6 +14,40 @@ $script:WO = @{
     Stats          = @{ Applied = 0; Skipped = 0; Simulated = 0; Failed = 0; Refused = 0 }
 }
 
+# ---------------------------------------------------------------- Langue
+# Le texte français sert de clé : T 'Retour' rend « Back » en anglais. Les traductions sont dans lang\<langue>.json ;
+# un texte absent reste en français. T 'x {0}' $n remplit les {0} (comme -f). Langue : -Lang, sinon celle choisie
+# dans le menu (backups\settings.json), sinon celle de Windows (fr si Windows est en français, en sinon).
+$script:WOLang = 'fr'
+$script:WOStrings = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+
+function T {
+    param([string]$Text)
+    $s = $Text
+    if ($script:WOLang -ne 'fr' -and $script:WOStrings.ContainsKey($Text)) { $s = $script:WOStrings[$Text] }
+    if ($args.Count) { return ($s -f $args) }
+    return $s
+}
+
+function Import-WOLanguage {
+    param([string]$Lang, [string]$Root = $script:WO.Root)
+    $script:WOLang = if ($Lang -in 'fr', 'en') { $Lang } else { 'en' }
+    # Dictionnaire sensible à la casse (« Retour » et « retour » sont deux textes) : ni @{} ni ConvertFrom-Json ne le sont.
+    $script:WOStrings = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+    if ($script:WOLang -eq 'fr') { return }
+    $f = Join-Path $Root "lang\$($script:WOLang).json"
+    if (-not (Test-Path -LiteralPath $f)) { return }
+    Add-Type -AssemblyName System.Web.Extensions
+    $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $js.MaxJsonLength = 16MB
+    $obj = $js.DeserializeObject([IO.File]::ReadAllText($f, [Text.Encoding]::UTF8))
+    foreach ($k in $obj.Keys) { $script:WOStrings[$k] = [string]$obj[$k] }
+}
+
+function Get-WODefaultLang {
+    if ((Get-UICulture).TwoLetterISOLanguageName -eq 'fr') { return 'fr' } return 'en'
+}
+
 # Usage du PC : gaming (jeu, anti-triche) ou office (bureautique, travail). Choisi au premier lancement du menu,
 # gardé dans backups\settings.json (conservé par les mises à jour), forcé par -Usage.
 $script:WOUsage = 'gaming'
@@ -46,7 +80,7 @@ function ConvertTo-WOUsage([string]$Name) {
     switch -regex ($Name) {
         '^(jeu|gaming)$' { return 'gaming' }
         '^(bureau|bureautique|office)$' { return 'office' }
-        default { throw "Usage inconnu : $Name (Jeu ou Bureau)" }
+        default { throw (T 'Usage inconnu : {0} (Jeu ou Bureau)' $Name) }
     }
 }
 
@@ -54,7 +88,7 @@ function ConvertTo-WOLevel([string]$Name) {
     switch -regex ($Name) {
         '^(prudent|safe)$' { return 'safe' }
         '^(complet|full)$' { return 'full' }
-        default { throw "Profil inconnu : $Name (Prudent ou Complet)" }
+        default { throw (T 'Profil inconnu : {0} (Prudent ou Complet)' $Name) }
     }
 }
 
@@ -118,7 +152,7 @@ function Confirm-WO {
     param([string]$Question)
     if ($script:WO.Yes) { return $true }
     if (-not $script:WO.Interactive) { return $false }
-    $answer = Read-Host "$Question (O/N)"
+    $answer = Read-Host (T '{0} (O/N)' $Question)
     return ($answer -match '^(o|oui|y|yes)$')
 }
 
@@ -173,17 +207,17 @@ function Test-WOForbidden {
     param($Action)
     switch ($Action.type) {
         'service' {
-            if ($script:WOProtectedServices -contains $Action.name) { return "service protégé : $($Action.name)" }
-            foreach ($p in $script:WOProtectedServicePatterns) { if ($Action.name -like $p) { return "service protégé : $($Action.name)" } }
+            if ($script:WOProtectedServices -contains $Action.name) { return (T 'service protégé : {0}' $($Action.name)) }
+            foreach ($p in $script:WOProtectedServicePatterns) { if ($Action.name -like $p) { return (T 'service protégé : {0}' $($Action.name)) } }
         }
         'appx' {
-            foreach ($p in $script:WOProtectedAppx) { if ($Action.name -like $p) { return "paquet protégé : $($Action.name)" } }
+            foreach ($p in $script:WOProtectedAppx) { if ($Action.name -like $p) { return (T 'paquet protégé : {0}' $($Action.name)) } }
         }
         'registry' {
-            foreach ($p in $script:WOProtectedRegistry) { if ($Action.path -like $p) { return "clé protégée : $($Action.path)" } }
+            foreach ($p in $script:WOProtectedRegistry) { if ($Action.path -like $p) { return (T 'clé protégée : {0}' $($Action.path)) } }
         }
         { $_ -in 'script', 'report' } {
-            if (-not $script:WOCustom.ContainsKey($Action.name)) { return "script inconnu : $($Action.name)" }
+            if (-not $script:WOCustom.ContainsKey($Action.name)) { return (T 'script inconnu : {0}' $($Action.name)) }
         }
     }
     return $null
@@ -218,7 +252,7 @@ function Dismount-WODefaultHive {
     Start-Sleep -Milliseconds 500
     $null = & reg.exe unload ('HKU\' + $script:WO.DefaultHive) 2>$null
     if ($LASTEXITCODE -ne 0) {
-        Write-WOLog 'Le profil Default n''a pas pu être démonté ; il sera libéré au prochain redémarrage.' WARN
+        Write-WOLog (T 'Le profil Default n''a pas pu être démonté ; il sera libéré au prochain redémarrage.') WARN
     }
     $script:WO.DefaultMounted = $false
 }
@@ -388,16 +422,28 @@ function Get-WOFolderSize {
 
 function Format-WOSize {
     param([int64]$Bytes)
-    if ($Bytes -ge 1GB) { return '{0:N1} Go' -f ($Bytes / 1GB) }
-    if ($Bytes -ge 1MB) { return '{0:N0} Mo' -f ($Bytes / 1MB) }
-    return '{0:N0} Ko' -f ($Bytes / 1KB)
+    if ($Bytes -ge 1GB) { return (T '{0:N1} Go') -f ($Bytes / 1GB) }
+    if ($Bytes -ge 1MB) { return (T '{0:N0} Mo') -f ($Bytes / 1MB) }
+    return (T '{0:N0} Ko') -f ($Bytes / 1KB)
+}
+
+function Read-WOApps {
+    # apps\winget.json, écrit en français : catégories, notes et exclusions passent par T.
+    $cfg = Read-WOJson (Join-Path $script:WO.Root 'apps\winget.json')
+    # key : nom français d'origine, accepté par -AppCategory et transmis à la fenêtre admin quelle que soit la langue.
+    foreach ($c in @($cfg.categories)) { $c | Add-Member -NotePropertyName key -NotePropertyValue $c.name -Force }
+    if ($script:WOLang -ne 'fr') {
+        foreach ($c in @($cfg.categories)) { $c.name = T $c.name; foreach ($a in @($c.apps)) { if ($a.note) { $a.note = T $a.note } } }
+        foreach ($x in @($cfg.excluded)) { $x.name = T $x.name; $x.reason = T $x.reason }
+    }
+    return $cfg
 }
 
 function Invoke-WOWinget {
     # Lance winget et renvoie le code de sortie.
     param([string[]]$Arguments)
     $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
-    if (-not $wg) { throw 'winget introuvable (App Installer manquant).' }
+    if (-not $wg) { throw (T 'winget introuvable (App Installer manquant).') }
     $null = & $wg.Source @Arguments --accept-source-agreements --disable-interactivity 2>$null
     return $LASTEXITCODE
 }

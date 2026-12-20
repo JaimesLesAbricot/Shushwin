@@ -17,9 +17,9 @@ function Get-WOPowerTimeouts {
     $out = @{}
     foreach ($t in $script:WOPowerTimeouts) {
         $q = (& powercfg.exe /q $Scheme $t[0] $t[1]) -join "`n"
-        if ($LASTEXITCODE -ne 0) { throw "délai $($t[1]) illisible" }
+        if ($LASTEXITCODE -ne 0) { throw (T 'délai {0} illisible' $($t[1])) }
         $hex = @([regex]::Matches($q, '0x([0-9a-fA-F]{8})') | ForEach-Object { $_.Groups[1].Value })
-        if ($hex.Count -lt 2) { throw "délai $($t[1]) illisible" }
+        if ($hex.Count -lt 2) { throw (T 'délai {0} illisible' $($t[1])) }
         $out[$t[1]] = @{ ac = [Convert]::ToInt32($hex[-2], 16); dc = [Convert]::ToInt32($hex[-1], 16) }
     }
     return $out
@@ -53,7 +53,8 @@ function New-WOPowerPlanScript {
     param([string]$Guid, [string]$Label)
     return @{
         Guid      = $Guid
-        Describe  = [scriptblock]::Create("param(`$a) 'plan d''alimentation actif -> $Label, délais d''écran et de veille du plan actuel gardés'")
+        Label     = $Label
+        Describe  = { param($a) T 'plan d''alimentation actif -> {0}, délais d''écran et de veille du plan actuel gardés' $script:WOCustom[$a.name].Label }
         Get       = {
             param($a)
             $target = $script:WOCustom[$a.name].Guid
@@ -71,13 +72,13 @@ function New-WOPowerPlanScript {
             $from = Get-WOActiveScheme
             if (-not (Test-WOSchemeExists $target)) {
                 $null = & powercfg.exe /duplicatescheme $target $target
-                if ($LASTEXITCODE -ne 0) { throw 'plan introuvable sur ce PC et impossible à recréer (PC en veille moderne ?)' }
+                if ($LASTEXITCODE -ne 0) { throw (T 'plan introuvable sur ce PC et impossible à recréer (PC en veille moderne ?)') }
             }
             $keep = $null
-            try { $keep = Get-WOPowerTimeouts $from } catch { Write-WOLog '  délais du plan actuel illisibles : ceux du nouveau plan s''appliqueront' WARN }
+            try { $keep = Get-WOPowerTimeouts $from } catch { Write-WOLog (T '  délais du plan actuel illisibles : ceux du nouveau plan s''appliqueront') WARN }
             if ($keep) { Set-WOPowerTimeouts $target $keep }
             $null = & powercfg.exe /setactive $target
-            if ($LASTEXITCODE -ne 0) { throw "powercfg a échoué (code $LASTEXITCODE)" }
+            if ($LASTEXITCODE -ne 0) { throw (T 'powercfg a échoué (code {0})' $LASTEXITCODE) }
         }
         Restore   = {
             param($a, $s)
@@ -93,11 +94,11 @@ function New-WOPowerPlanScript {
 
 # PERF-01 active Haute performance (choix de l'utilisateur le 2026-12-20). PowerPlanBalanced reste pour annuler
 # les applications faites avant ce changement.
-$script:WOCustom['PowerPlanHighPerf'] = New-WOPowerPlanScript $script:WOHighPerfGuid 'Haute performance'
-$script:WOCustom['PowerPlanBalanced'] = New-WOPowerPlanScript $script:WOBalancedGuid 'Utilisation normale (Balanced)'
+$script:WOCustom['PowerPlanHighPerf'] = New-WOPowerPlanScript $script:WOHighPerfGuid (T 'Haute performance')
+$script:WOCustom['PowerPlanBalanced'] = New-WOPowerPlanScript $script:WOBalancedGuid (T 'Utilisation normale (Balanced)')
 
 $script:WOCustom['Hibernation'] = @{
-    Describe  = { param($a) 'hibernation désactivée (libère hiberfil.sys)' }
+    Describe  = { param($a) (T 'hibernation désactivée (libère hiberfil.sys)') }
     Get       = {
         param($a)
         $v = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -ErrorAction SilentlyContinue).HibernateEnabled
@@ -105,23 +106,23 @@ $script:WOCustom['Hibernation'] = @{
         return @{ enabled = (($v -eq 1) -or $file) }
     }
     IsDesired = { param($a, $s) return (-not $s.enabled) }
-    Apply     = { param($a) $null = & powercfg.exe /hibernate off; if ($LASTEXITCODE -ne 0) { throw "powercfg a échoué (code $LASTEXITCODE)" } }
+    Apply     = { param($a) $null = & powercfg.exe /hibernate off; if ($LASTEXITCODE -ne 0) { throw (T 'powercfg a échoué (code {0})' $LASTEXITCODE) } }
     Restore   = { param($a, $s) if ($s.enabled) { $null = & powercfg.exe /hibernate on } }
 }
 
 $script:WOCustom['RemoveUsePlatformClock'] = @{
-    Describe  = { param($a) 'option de démarrage useplatformclock supprimée (HPET non forcé)' }
+    Describe  = { param($a) (T 'option de démarrage useplatformclock supprimée (HPET non forcé)') }
     Get       = {
         param($a)
         $b = Get-WOBcdValues
-        if ($null -eq $b) { throw 'options de démarrage illisibles (droits administrateur requis)' }
+        if ($null -eq $b) { throw (T 'options de démarrage illisibles (droits administrateur requis)') }
         return @{ present = $b.ContainsKey('useplatformclock'); value = $b['useplatformclock'] }
     }
     IsDesired = { param($a, $s) return (-not $s.present) }
     Apply     = {
         param($a)
         $null = & bcdedit.exe /deletevalue '{current}' useplatformclock
-        if ($LASTEXITCODE -ne 0) { throw "bcdedit a échoué (code $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { throw (T 'bcdedit a échoué (code {0})' $LASTEXITCODE) }
     }
     Restore   = {
         param($a, $s)
@@ -138,20 +139,20 @@ function Get-WOPowerSettingAC {
     $o = (& powercfg.exe /getactivescheme) -join ' '
     $scheme = [regex]::Match($o, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value
     $q = (& powercfg.exe /q $scheme $Subgroup $Setting) -join "`n"
-    if ($LASTEXITCODE -ne 0) { throw "paramètre d'alimentation introuvable ($Setting)" }
+    if ($LASTEXITCODE -ne 0) { throw (T 'paramètre d''alimentation introuvable ({0})' $Setting) }
     $hex = @([regex]::Matches($q, '0x([0-9a-fA-F]{8})') | ForEach-Object { $_.Groups[1].Value })
-    if ($hex.Count -lt 2) { throw "valeur illisible pour $Setting" }
+    if ($hex.Count -lt 2) { throw (T 'valeur illisible pour {0}' $Setting) }
     return @{ scheme = $scheme; ac = [Convert]::ToInt32($hex[-2], 16) }
 }
 
 $script:WOCustom['PowerSettingAC'] = @{
-    Describe  = { param($a) "plan d'alimentation actif, sur secteur : $($a.label) -> désactivé" }
+    Describe  = { param($a) (T 'plan d''alimentation actif, sur secteur : {0} -> désactivé' $($a.label)) }
     Get       = { param($a) Get-WOPowerSettingAC $a.subgroup $a.setting }
     IsDesired = { param($a, $s) return ($s.ac -eq [int]$a.value) }
     Apply     = {
         param($a)
         $null = & powercfg.exe /setacvalueindex SCHEME_CURRENT $a.subgroup $a.setting ([int]$a.value)
-        if ($LASTEXITCODE -ne 0) { throw "powercfg a échoué (code $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { throw (T 'powercfg a échoué (code {0})' $LASTEXITCODE) }
         $null = & powercfg.exe /setactive SCHEME_CURRENT
     }
     Restore   = {
@@ -164,7 +165,7 @@ $script:WOCustom['PowerSettingAC'] = @{
 $script:WOCustom['NtfsBehavior'] = @{
     # Lecture dans le registre (indépendante de la langue), écriture par fsutil. Seuls les 4 bits bas comptent
     # (0x80000000 = valeur posée à la main ; pour disablelastaccess, 1 et 3 veulent dire « désactivé »).
-    Describe  = { param($a) "NTFS : $($a.label) -> désactivée" }
+    Describe  = { param($a) (T 'NTFS : {0} -> désactivée' $($a.label)) }
     Get       = {
         param($a)
         $v = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name $a.regName -ErrorAction SilentlyContinue).($a.regName)
@@ -175,7 +176,7 @@ $script:WOCustom['NtfsBehavior'] = @{
     Apply     = {
         param($a)
         $null = & fsutil.exe behavior set $a.setting ([int]$a.value)
-        if ($LASTEXITCODE -ne 0) { throw "fsutil a échoué (code $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { throw (T 'fsutil a échoué (code {0})' $LASTEXITCODE) }
     }
     Restore   = {
         param($a, $s)
@@ -195,7 +196,7 @@ function Get-WODxSetting {
 }
 
 $script:WOCustom['DxGlobalSetting'] = @{
-    Describe  = { param($a) "DirectX : $($a.setting)=$($a.value) (optimisations des jeux fenêtrés)" }
+    Describe  = { param($a) (T 'DirectX : {0}={1} (optimisations des jeux fenêtrés)' $($a.setting) $($a.value)) }
     Get       = { param($a) Get-WORegState 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' 'DirectXUserGlobalSettings' }
     IsDesired = { param($a, $s) $m = Get-WODxSetting $s.value; return ($m[$a.setting] -eq [string]$a.value) }
     Apply     = {
@@ -210,7 +211,7 @@ $script:WOCustom['DxGlobalSetting'] = @{
 }
 
 $script:WOCustom['Cs2GpuPreference'] = @{
-    Describe  = { param($a) "préférence GPU « Hautes performances » pour $($script:WOSys.Cs2Exe)" }
+    Describe  = { param($a) (T 'préférence GPU « Hautes performances » pour {0}' $($script:WOSys.Cs2Exe)) }
     Get       = { param($a) $st = Get-WORegState 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' $script:WOSys.Cs2Exe; $st.exe = $script:WOSys.Cs2Exe; return $st }
     IsDesired = { param($a, $s) return ((Get-WODxSetting $s.value)['GpuPreference'] -eq '2') }
     Apply     = { param($a) Set-WORegValue 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' $script:WOSys.Cs2Exe 'String' 'GpuPreference=2;' }
@@ -222,7 +223,7 @@ $script:WOCustom['Cs2GpuPreference'] = @{
 $script:WOMicrosoftUpdateId = '7971f918-a847-4430-9279-4a52d1efe18d'
 
 $script:WOCustom['MicrosoftUpdateOff'] = @{
-    Describe  = { param($a) 'Windows Update ne met plus à jour les autres produits Microsoft' }
+    Describe  = { param($a) (T 'Windows Update ne met plus à jour les autres produits Microsoft') }
     Get       = {
         param($a)
         $sm = New-Object -ComObject Microsoft.Update.ServiceManager
@@ -252,7 +253,7 @@ $script:WOCustom['MicrosoftUpdateOff'] = @{
 # ================================================================ Applis : Edge, OneDrive, logiciels tiers
 
 $script:WOCustom['EdgeUninstall'] = @{
-    Describe  = { param($a) 'désinstaller Microsoft Edge (méthode officielle EEE ; WebView2 conservé)' }
+    Describe  = { param($a) (T 'désinstaller Microsoft Edge (méthode officielle EEE ; WebView2 conservé)') }
     Get       = {
         param($a)
         $e = @(Get-WOUninstallEntry '^Microsoft Edge$')
@@ -270,9 +271,9 @@ $script:WOCustom['EdgeUninstall'] = @{
             if ($p.ExitCode -eq 532) {
                 # Code 532 : Windows n'accepte la désinstallation EEE que depuis Paramètres.
                 if ($script:WO.Interactive) { Start-Process 'ms-settings:appsfeatures' }
-                throw 'Windows n''autorise la désinstallation d''Edge que depuis Paramètres > Applications > Applications installées > Microsoft Edge > Désinstaller (page ouverte si possible). En attendant, Edge reste bridé par APP-07'
+                throw (T 'Windows n''autorise la désinstallation d''Edge que depuis Paramètres > Applications > Applications installées > Microsoft Edge > Désinstaller (page ouverte si possible). En attendant, Edge reste bridé par APP-07')
             }
-            throw "Windows a refusé la désinstallation (code $($p.ExitCode)) : Edge reste en place, bridé par APP-07"
+            throw (T 'Windows a refusé la désinstallation (code {0}) : Edge reste en place, bridé par APP-07' $($p.ExitCode))
         }
     }
     Restore   = {
@@ -282,7 +283,7 @@ $script:WOCustom['EdgeUninstall'] = @{
 }
 
 $script:WOCustom['OneDriveUninstall'] = @{
-    Describe  = { param($a) 'désinstaller OneDrive' }
+    Describe  = { param($a) (T 'désinstaller OneDrive') }
     Get       = { param($a) return @{ installed = (@(Get-WOUninstallEntry '^Microsoft OneDrive$').Count -gt 0) } }
     IsDesired = { param($a, $s) return (-not $s.installed) }
     Apply     = {
@@ -291,18 +292,18 @@ $script:WOCustom['OneDriveUninstall'] = @{
         $redirected = @('Desktop', 'Personal', 'My Pictures', 'My Music', 'My Video', '{374DE290-123F-4565-9164-39C4925E467B}') |
             Where-Object { [string]$sf.$_ -match 'OneDrive' }
         if ($redirected.Count) {
-            throw "dossiers redirigés vers OneDrive ($($redirected -join ', ')) : désactive la sauvegarde des dossiers dans OneDrive, puis relance"
+            throw (T 'dossiers redirigés vers OneDrive ({0}) : désactive la sauvegarde des dossiers dans OneDrive, puis relance' $($redirected -join ', '))
         }
         $local = Join-Path $env:USERPROFILE 'OneDrive'
         if (Test-Path -LiteralPath $local) {
-            Write-WOLog "  le dossier $local reste en place : vérifie que tes fichiers y sont bien téléchargés" WARN
+            Write-WOLog (T '  le dossier {0} reste en place : vérifie que tes fichiers y sont bien téléchargés' $local) WARN
         }
         Get-Process -Name OneDrive -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         $e = @(Get-WOUninstallEntry '^Microsoft OneDrive$')[0]
         $cmd = Split-WOCommandLine $e.UninstallString
         $null = Start-Process -FilePath $cmd.File -ArgumentList $cmd.Args -Wait -PassThru
         Start-Sleep -Seconds 3
-        if (@(Get-WOUninstallEntry '^Microsoft OneDrive$').Count) { throw 'OneDrive est toujours installé' }
+        if (@(Get-WOUninstallEntry '^Microsoft OneDrive$').Count) { throw (T 'OneDrive est toujours installé') }
     }
     Restore   = {
         param($a, $s)
@@ -311,7 +312,7 @@ $script:WOCustom['OneDriveUninstall'] = @{
 }
 
 $script:WOCustom['WingetUninstall'] = @{
-    Describe  = { param($a) "désinstaller $($a.displayName) (winget $($a.wingetId))" }
+    Describe  = { param($a) (T 'désinstaller {0} (winget {1})' $($a.displayName) $($a.wingetId)) }
     Get       = { param($a) return @{ installed = (@(Get-WOUninstallEntry $a.match).Count -gt 0) } }
     IsDesired = { param($a, $s) return (-not $s.installed) }
     Apply     = {
@@ -319,7 +320,7 @@ $script:WOCustom['WingetUninstall'] = @{
         $code = Invoke-WOWinget @('uninstall', '--id', $a.wingetId, '-e', '--silent')
         # Certains désinstalleurs rendent la main avant d'avoir fini : on attend jusqu'à 60 s.
         for ($i = 0; $i -lt 30 -and @(Get-WOUninstallEntry $a.match).Count; $i++) { Start-Sleep -Seconds 2 }
-        if (@(Get-WOUninstallEntry $a.match).Count) { throw "toujours installé (winget code $code) : désinstalle-le depuis Paramètres > Applications" }
+        if (@(Get-WOUninstallEntry $a.match).Count) { throw (T 'toujours installé (winget code {0}) : désinstalle-le depuis Paramètres > Applications' $code) }
     }
     Restore   = {
         param($a, $s)
@@ -353,14 +354,14 @@ function Get-WORunEntries {
 }
 
 $script:WOCustom['RemoveStartupEntries'] = @{
-    Describe  = { param($a) "retirer du démarrage automatique : $($a.label)" }
+    Describe  = { param($a) (T 'retirer du démarrage automatique : {0}' $($a.label)) }
     Get       = { param($a) return @{ entries = @(Get-WORunEntries @($a.patterns)) } }
     IsDesired = { param($a, $s) return (@($s.entries).Count -eq 0) }
     Apply     = {
         param($a)
         foreach ($e in @(Get-WORunEntries @($a.patterns))) {
             Remove-ItemProperty -LiteralPath $e.key -Name $e.name -ErrorAction Stop
-            Write-WOLog "  retiré : $($e.key)\$($e.name)" INFO
+            Write-WOLog (T '  retiré : {0}\{1}' $($e.key) $($e.name)) INFO
         }
     }
     Restore   = {
@@ -370,7 +371,7 @@ $script:WOCustom['RemoveStartupEntries'] = @{
 }
 
 $script:WOCustom['WidgetsPolicy'] = @{
-    Describe  = { param($a) 'stratégie « Autoriser les widgets » désactivée (HKLM\...\Dsh\AllowNewsAndInterests = 0)' }
+    Describe  = { param($a) (T 'stratégie « Autoriser les widgets » désactivée (HKLM\...\Dsh\AllowNewsAndInterests = 0)') }
     Get       = { param($a) Get-WORegState 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' }
     IsDesired = { param($a, $s) return ($s.exists -and [int]$s.value -eq 0) }
     Apply     = {
@@ -378,7 +379,7 @@ $script:WOCustom['WidgetsPolicy'] = @{
         try { Set-WORegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 'DWord' 0 }
         catch [System.UnauthorizedAccessException] {
             # Le pilote UCPD de Windows bloque l'écriture de cette clé par script : seule la stratégie de groupe passe.
-            throw 'clé protégée par Windows (UCPD), à faire à la main dans gpedit.msc : démarche pas à pas dans le menu, touche W (Configuration ordinateur > Modèles d''administration > Composants Windows > Widgets > « Autoriser les widgets » = Désactivé)'
+            throw (T 'clé protégée par Windows (UCPD), à faire à la main dans gpedit.msc : démarche pas à pas dans le menu, touche W (Configuration ordinateur > Modèles d''administration > Composants Windows > Widgets > « Autoriser les widgets » = Désactivé)')
         }
     }
     Restore   = { param($a, $s) & $script:WOHandlers['registry'].Restore ([pscustomobject]@{ path = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; name = 'AllowNewsAndInterests' }) $s }
@@ -388,7 +389,7 @@ $script:WOCustom['WidgetsPolicy'] = @{
 
 # Gardé seulement pour annuler les anciennes sauvegardes qui ont posé des exclusions Defender.
 $script:WOCustom['DefenderExclusions'] = @{
-    Describe  = { param($a) 'exclusions Defender posées par une ancienne version de l''outil (alors appelé WinOptimize)' }
+    Describe  = { param($a) (T 'exclusions Defender posées par une ancienne version de l''outil (alors appelé WinOptimize)') }
     Restore   = {
         param($a, $s)
         $added = @($s.targets | Where-Object { @($s.existing) -notcontains $_ })
@@ -418,14 +419,14 @@ function Get-WOEthernetPowerProps {
 }
 
 $script:WOCustom['EthernetPowerSaving'] = @{
-    Describe  = { param($a) 'économies d''énergie de la carte Ethernet désactivées (coupure réseau de 2 à 5 s)' }
+    Describe  = { param($a) (T 'économies d''énergie de la carte Ethernet désactivées (coupure réseau de 2 à 5 s)') }
     Get       = { param($a) return @{ props = @(Get-WOEthernetPowerProps) } }
     IsDesired = { param($a, $s) return (@($s.props | Where-Object { $_.current -ne $_.off }).Count -eq 0) }
     Apply     = {
         param($a)
         foreach ($p in @(Get-WOEthernetPowerProps | Where-Object { $_.current -ne $_.off })) {
             Set-NetAdapterAdvancedProperty -Name $p.adapter -RegistryKeyword $p.keyword -RegistryValue $p.off -NoRestart -ErrorAction Stop
-            Write-WOLog "  $($p.adapter) : $($p.display) -> désactivé" INFO
+            Write-WOLog (T '  {0} : {1} -> désactivé' $($p.adapter) $($p.display)) INFO
         }
         foreach ($n in @(Get-WOEthernetPowerProps | ForEach-Object { $_.adapter } | Sort-Object -Unique)) {
             Restart-NetAdapter -Name $n -ErrorAction SilentlyContinue
@@ -455,7 +456,7 @@ function Get-WODohServers {
 }
 
 $script:WOCustom['DnsOverHttps'] = @{
-    Describe  = { param($a) 'DNS chiffré (DoH) automatique pour les DNS configurés, repli UDP autorisé' }
+    Describe  = { param($a) (T 'DNS chiffré (DoH) automatique pour les DNS configurés, repli UDP autorisé') }
     Get       = {
         param($a)
         return @{
@@ -474,7 +475,7 @@ $script:WOCustom['DnsOverHttps'] = @{
         Set-WORegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' 'DoHPolicy' 'DWord' 2
         foreach ($srv in @(Get-WODohServers)) {
             Set-DnsClientDohServerAddress -ServerAddress $srv.address -AutoUpgrade $true -AllowFallbackToUdp $true -ErrorAction Stop | Out-Null
-            Write-WOLog "  DoH activé pour $($srv.address)" INFO
+            Write-WOLog (T '  DoH activé pour {0}' $($srv.address)) INFO
         }
         Clear-DnsClientCache
     }
@@ -490,7 +491,7 @@ $script:WOCustom['DnsOverHttps'] = @{
 # ================================================================ Nettoyage (non réversible)
 
 $script:WOCustom['CleanTemp'] = @{
-    Describe  = { param($a) "fichiers temporaires de plus de 2 jours ($(Format-WOSize (Get-WOFolderSize @($env:TEMP, (Join-Path $env:SystemRoot 'Temp')) 2)))" }
+    Describe  = { param($a) (T 'fichiers temporaires de plus de 2 jours ({0})' $(Format-WOSize (Get-WOFolderSize @($env:TEMP, (Join-Path $env:SystemRoot 'Temp')) 2))) }
     Get       = { param($a) return @{ size = (Get-WOFolderSize @($env:TEMP, (Join-Path $env:SystemRoot 'Temp')) 2) } }
     IsDesired = { param($a, $s) return ($s.size -lt 1MB) }
     Apply     = {
@@ -506,7 +507,7 @@ $script:WOCustom['CleanTemp'] = @{
 }
 
 $script:WOCustom['CleanUpdateCache'] = @{
-    Describe  = { param($a) "cache de téléchargement Windows Update ($(Format-WOSize (Get-WOFolderSize @(Join-Path $env:SystemRoot 'SoftwareDistribution\Download'))))" }
+    Describe  = { param($a) (T 'cache de téléchargement Windows Update ({0})' $(Format-WOSize (Get-WOFolderSize @(Join-Path $env:SystemRoot 'SoftwareDistribution\Download')))) }
     Get       = { param($a) return @{ size = (Get-WOFolderSize @(Join-Path $env:SystemRoot 'SoftwareDistribution\Download')) } }
     # Sous 100 Mo, arrêter Windows Update pour vider son cache ne vaut pas la peine.
     IsDesired = { param($a, $s) return ($s.size -lt 100MB) }
@@ -533,22 +534,22 @@ $script:WOCustom['ComponentCleanup'] = @{
     Describe  = {
         param($a)
         $last = Get-WODismLast
-        $when = if ($last) { ', dernier passage le ' + $last.ToString('dd/MM/yyyy') } else { '' }
-        "nettoyage des composants Windows obsolètes (DISM /StartComponentCleanup, plusieurs minutes$when)"
+        $when = if ($last) { (T ', dernier passage le ') + $last.ToString('dd/MM/yyyy') } else { '' }
+        (T 'nettoyage des composants Windows obsolètes (DISM /StartComponentCleanup, plusieurs minutes{0})' $when)
     }
     Get       = { param($a) return @{ last = (Get-WODismLast) } }
     IsDesired = { param($a, $s) return ($s.last -and ((Get-Date) - [datetime]$s.last).TotalDays -lt $script:WODismEvery) }
     Apply     = {
         param($a)
-        Write-WOLog '  DISM en cours, cela peut prendre plusieurs minutes...' INFO
+        Write-WOLog (T '  DISM en cours, cela peut prendre plusieurs minutes...') INFO
         $null = & dism.exe /Online /Cleanup-Image /StartComponentCleanup /NoRestart
-        if ($LASTEXITCODE -ne 0) { throw "DISM a échoué (code $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { throw (T 'DISM a échoué (code {0})' $LASTEXITCODE) }
         Save-WOJson -Object ([ordered]@{ last = (Get-Date -Format s) }) -Path (Join-Path $script:WO.Root 'backups\dism.json')
     }
 }
 
 $script:WOCustom['CleanShaderCache'] = @{
-    Describe  = { param($a) "caches de shaders DirectX et AMD ($(Format-WOSize (Get-WOFolderSize (& $script:WOCustom['CleanShaderCache'].Paths))))" }
+    Describe  = { param($a) (T 'caches de shaders DirectX et AMD ({0})' $(Format-WOSize (Get-WOFolderSize (& $script:WOCustom['CleanShaderCache'].Paths)))) }
     Paths     = { @('D3DSCache', 'AMD\DxCache', 'AMD\DxcCache', 'AMD\VkCache', 'NVIDIA\DXCache', 'NVIDIA\GLCache') | ForEach-Object { Join-Path $env:LOCALAPPDATA $_ } }
     Get       = { param($a) return @{ size = (Get-WOFolderSize (& $script:WOCustom['CleanShaderCache'].Paths)) } }
     IsDesired = { param($a, $s) return ($s.size -lt 1MB) }
@@ -564,7 +565,7 @@ $script:WOCustom['CleanPaths'] = @{
     # Nettoyage générique décrit dans le catalogue : label, paths (variables d'environnement admises), days.
     # Seuls les fichiers plus vieux que « days » sont supprimés ; les dossiers vidés aussi, jamais les racines.
     Paths     = { param($a) @($a.paths | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) }) }
-    Describe  = { param($a) "$($a.label) de plus de $($a.days) jours ($(Format-WOSize (Get-WOFolderSize (& $script:WOCustom['CleanPaths'].Paths $a) ([int]$a.days))))" }
+    Describe  = { param($a) (T '{0} de plus de {1} jours ({2})' $($a.label) $($a.days) $(Format-WOSize (Get-WOFolderSize (& $script:WOCustom['CleanPaths'].Paths $a) ([int]$a.days)))) }
     Get       = { param($a) return @{ size = (Get-WOFolderSize (& $script:WOCustom['CleanPaths'].Paths $a) ([int]$a.days)) } }
     IsDesired = { param($a, $s) return ($s.size -lt 1MB) }
     Apply     = {
@@ -586,10 +587,10 @@ $script:WOCustom['CleanPaths'] = @{
 
 $script:WOCustom['CleanDeliveryOptimization'] = @{
     Folder    = { Join-Path $env:SystemRoot 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache' }
-    Describe  = { param($a) "cache de l'optimisation de la distribution ($(Format-WOSize (Get-WOFolderSize @(& $script:WOCustom['CleanDeliveryOptimization'].Folder))))" }
+    Describe  = { param($a) (T 'cache de l''optimisation de la distribution ({0})' $(Format-WOSize (Get-WOFolderSize @(& $script:WOCustom['CleanDeliveryOptimization'].Folder)))) }
     Get       = {
         param($a)
-        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        if (-not $script:WOSys.IsAdmin) { throw (T 'droits administrateur requis') }
         return @{ size = (Get-WOFolderSize @(& $script:WOCustom['CleanDeliveryOptimization'].Folder)) }
     }
     IsDesired = { param($a, $s) return ($s.size -lt 5MB) }
@@ -615,10 +616,10 @@ function Get-WOOldDrivers {
 }
 
 $script:WOCustom['CleanOldDrivers'] = @{
-    Describe  = { param($a) 'anciennes versions de pilotes (la plus récente de chaque pilote est gardée)' }
+    Describe  = { param($a) (T 'anciennes versions de pilotes (la plus récente de chaque pilote est gardée)') }
     Get       = {
         param($a)
-        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        if (-not $script:WOSys.IsAdmin) { throw (T 'droits administrateur requis') }
         return @{ old = @(Get-WOOldDrivers) }
     }
     IsDesired = { param($a, $s) return (@($s.old).Count -eq 0) }
@@ -628,20 +629,20 @@ $script:WOCustom['CleanOldDrivers'] = @{
         foreach ($d in @(Get-WOOldDrivers)) {
             # Sans /force : Windows refuse de retirer un pilote encore utilisé par un périphérique.
             $null = & pnputil.exe /delete-driver $d.inf 2>&1
-            if ($LASTEXITCODE -eq 0) { $removed++; Write-WOLog "  retiré : $($d.name) $($d.version) ($($d.provider), $($d.inf))" INFO }
-            else { $kept++; Write-WOLog "  gardé par Windows (encore utilisé) : $($d.name) $($d.version) ($($d.inf))" SKIP }
+            if ($LASTEXITCODE -eq 0) { $removed++; Write-WOLog (T '  retiré : {0} {1} ({2}, {3})' $($d.name) $($d.version) $($d.provider) $($d.inf)) INFO }
+            else { $kept++; Write-WOLog (T '  gardé par Windows (encore utilisé) : {0} {1} ({2})' $($d.name) $($d.version) $($d.inf)) SKIP }
         }
-        Write-WOLog "  $removed ancienne(s) version(s) retirée(s), $kept gardée(s) par Windows" INFO
+        Write-WOLog (T '  {0} ancienne(s) version(s) retirée(s), {1} gardée(s) par Windows' $removed $kept) INFO
     }
 }
 
 # ================================================================ Stockage
 
 $script:WOCustom['ReservedStorageOff'] = @{
-    Describe  = { param($a) 'stockage réservé de Windows désactivé (environ 7 Go libérés)' }
+    Describe  = { param($a) (T 'stockage réservé de Windows désactivé (environ 7 Go libérés)') }
     Get       = {
         param($a)
-        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        if (-not $script:WOSys.IsAdmin) { throw (T 'droits administrateur requis') }
         return @{ state = [string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState }
     }
     IsDesired = { param($a, $s) return ($s.state -eq 'Disabled') }
@@ -658,10 +659,10 @@ $script:WOCustom['ReservedStorageOff'] = @{
 $script:WOCustom['OptionalFeatureOff'] = @{
     # Fonctionnalités facultatives de Windows (catalogue : features). Absente de cette version de Windows = rien à faire.
     # Désactivées sans retirer leurs fichiers, pour pouvoir les remettre à l'annulation.
-    Describe  = { param($a) "fonctionnalité Windows désactivée : $(@($a.features) -join ', ')" }
+    Describe  = { param($a) (T 'fonctionnalité Windows désactivée : {0}' $(@($a.features) -join ', ')) }
     Get       = {
         param($a)
-        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        if (-not $script:WOSys.IsAdmin) { throw (T 'droits administrateur requis') }
         $state = @{}
         foreach ($f in @($a.features)) {
             $x = $null

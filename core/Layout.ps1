@@ -129,7 +129,7 @@ function Write-WOReportRow {
 function Write-WOReportSection {
     param([string]$Title, [object[]]$Rows, [int]$LabelWidth)
     $alerts = @($Rows | Where-Object { $_.Level -in 'WARN', 'ERR' }).Count
-    $right = if ($alerts) { "▲ $alerts à surveiller" } else { '✓ rien à signaler' }
+    $right = if ($alerts) { (T '▲ {0} à surveiller' $alerts) } else { (T '✓ rien à signaler') }
     Write-WOSection $Title $right
     Write-Host ''
     foreach ($r in $Rows) { Write-WOReportRow $r $LabelWidth }
@@ -153,6 +153,8 @@ function Read-WOKey {
             $ch = if ($line.Trim()) { $line.Trim().Substring(0, 1).ToUpper() } else { 'ENTER' }
         }
         if ($ch -eq 'ESC') { foreach ($c in 'R', 'Q') { if ($Allowed -contains $c) { $ch = $c; break } } }
+        # Confirmation O/N : Y (yes) vaut O, pour l'anglais.
+        if ($ch -eq 'Y' -and $Allowed -contains 'O' -and $Allowed -contains 'N' -and $Allowed -notcontains 'Y') { $ch = 'O' }
         if (-not $Allowed -or $Allowed -contains $ch) {
             Write-Host (Ink $(if ($ch.Length -eq 1) { $ch } else { '' }) 'text!')
             return $ch
@@ -168,7 +170,7 @@ function Read-WOLine {
 }
 
 function Wait-WOKey {
-    $null = Read-WOKey 'une touche pour revenir' $null
+    $null = Read-WOKey (T 'une touche pour revenir') $null
 }
 
 function ConvertFrom-WONumbers {
@@ -203,7 +205,7 @@ function Get-WOShortGpus {
 
 function Get-WOEditionName {
     switch ($script:WOSys.Edition) {
-        'Professional' { return 'Pro' } 'Core' { return 'Famille' } 'Enterprise' { return 'Entreprise' } 'Education' { return 'Éducation' }
+        'Professional' { return 'Pro' } 'Core' { return (T 'Famille') } 'Enterprise' { return (T 'Entreprise') } 'Education' { return (T 'Éducation') }
         default { return $script:WOSys.Edition }
     }
 }
@@ -237,20 +239,20 @@ function Get-WOSessions {
 }
 
 function Get-WOUsageLabel {
-    if (Test-WOGaming) { return 'Jeu' } return 'Bureautique'
+    if (Test-WOGaming) { return (T 'Jeu') } return (T 'Bureautique')
 }
 
 function Get-WOProfileTitle {
     # « Jeu · Prudent », « Bureautique · Complet »…
     param([string]$Level)
-    return ('{0} · {1}' -f (Get-WOUsageLabel), $(if ((ConvertTo-WOLevel $Level) -eq 'safe') { 'Prudent' } else { 'Complet' }))
+    return ('{0} · {1}' -f (Get-WOUsageLabel), $(if ((ConvertTo-WOLevel $Level) -eq 'safe') { (T 'Prudent') } else { (T 'Complet') }))
 }
 
 function Get-WOProfileLabel {
     param([string]$Id, $Profiles)
-    if ($Profiles.safe -contains $Id) { return 'Prudent' }
-    if ($Profiles.full -contains $Id) { return 'Complet' }
-    return 'hors profil'
+    if ($Profiles.safe -contains $Id) { return (T 'Prudent') }
+    if ($Profiles.full -contains $Id) { return (T 'Complet') }
+    return (T 'hors profil')
 }
 
 function Get-WOCounts {

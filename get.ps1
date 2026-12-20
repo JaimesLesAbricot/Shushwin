@@ -11,8 +11,8 @@
     try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file -Headers @{ 'User-Agent' = 'Shushwin-get' } }
     catch {
         Write-Host ''
-        Write-Host '  Shushwin : telechargement impossible.' -ForegroundColor Red
-        Write-Host '  Si le depot est encore prive, utilise la commande "depot prive" du README.' -ForegroundColor Yellow
+        Write-Host '  Shushwin: download failed / telechargement impossible.' -ForegroundColor Red
+        Write-Host '  Private repository? Use the "private repository" command from the README.' -ForegroundColor Yellow
         Write-Host ''
         return
     }

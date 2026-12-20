@@ -128,7 +128,9 @@ Test-Case 'Chaque fichier de core\ est chargé par Start.ps1' {
     $start = [IO.File]::ReadAllText((Join-Path $root 'Start.ps1'))
     $m = [regex]::Match($start, "foreach \(\`$c in ([^)]+)\)")
     Assert-True $m.Success 'liste de chargement introuvable dans Start.ps1'
-    $list = @([regex]::Matches($m.Groups[1].Value, "'(\w+)'") | ForEach-Object { $_.Groups[1].Value })
+    # Common.ps1 est chargé à part, avant la langue ; les autres suivent dans la boucle.
+    Assert-True ($start -match "\. \(Join-Path \`$root 'core\\Common\.ps1'\)") 'Common.ps1 n''est pas chargé en premier'
+    $list = @('Common') + @([regex]::Matches($m.Groups[1].Value, "'(\w+)'") | ForEach-Object { $_.Groups[1].Value })
     Assert-True (($list -join ',') -eq ($script:CoreFiles -join ',')) "Start.ps1 et Test.ps1 ne chargent pas la même liste : $($list -join ', ')"
     $files = @(Get-ChildItem -LiteralPath (Join-Path $root 'core') -Filter *.ps1 | ForEach-Object BaseName)
     Assert-Empty ($files | Where-Object { $list -notcontains $_ }) 'jamais chargés :'
@@ -308,6 +310,64 @@ Test-Case 'PERF-01 : délais d''écran et de veille lus puis écrits sur un plan
         Assert-True ((Get-WOPowerTimeouts $guid).VIDEOIDLE.ac -eq 900) 'écriture depuis un état relu en JSON'
     }
     finally { $null = & powercfg.exe /delete $guid }
+}
+
+# ---------------------------------------------------------------- Langues
+
+Group-Tests 'Langues (lang\en.json)'
+
+# Textes à traduire : arguments littéraux de T dans le code, plus les textes du catalogue et de apps\winget.json
+# (traduits au chargement par T). Le français sert de clé ; en.json doit les avoir tous, même identiques (« Secure Boot »).
+function Get-TestI18nKeys {
+    $keys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    foreach ($f in @(Get-ChildItem (Join-Path $root 'core\*.ps1')) + @(Get-Item (Join-Path $root 'Start.ps1'))) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+        foreach ($c in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'T' }, $true)) {
+            $a = $c.CommandElements[1]
+            if ($a -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $null = $keys.Add($a.Value) }
+        }
+    }
+    foreach ($f in Get-ChildItem (Join-Path $root 'catalog\*.json')) {
+        $m = Read-WOJson $f.FullName
+        $null = $keys.Add($m.title)
+        foreach ($tw in $m.tweaks) {
+            $null = $keys.Add($tw.title); $null = $keys.Add($tw.risk)
+            if ($tw.note) { $null = $keys.Add($tw.note) }
+            foreach ($a in @($tw.actions)) { if ($a.label) { $null = $keys.Add($a.label) } }
+        }
+    }
+    $apps = Read-WOJson (Join-Path $root 'apps\winget.json')
+    foreach ($c in $apps.categories) { $null = $keys.Add($c.name); foreach ($a in $c.apps) { if ($a.note) { $null = $keys.Add($a.note) } } }
+    foreach ($x in $apps.excluded) { $null = $keys.Add($x.name); $null = $keys.Add($x.reason) }
+    return , $keys
+}
+
+Test-Case 'en.json : chaque texte est traduit, avec les mêmes {0}' {
+    Import-WOLanguage 'en' $root
+    try {
+        $keys = Get-TestI18nKeys
+        Assert-Empty @($keys | Where-Object { -not $script:WOStrings.ContainsKey($_) }) 'sans traduction :'
+        $ph = { param($s) (@([regex]::Matches($s, '\{(\d+)[,:}]') | ForEach-Object { $_.Groups[1].Value }) | Sort-Object) -join ' ' }
+        Assert-Empty @($keys | Where-Object { $script:WOStrings.ContainsKey($_) -and (& $ph $_) -ne (& $ph $script:WOStrings[$_]) }) 'champs {n} différents :'
+        Assert-Empty @($script:WOStrings.Keys | Where-Object { -not $keys.Contains($_) }) 'traductions qui ne servent plus :'
+        # Reste de français dans l'anglais : accents (hors noms propres) ou mots courants.
+        $fr = '[àâçéèêëîïôûù]|\b(le|la|les|des|du|une|et|pour|avec|sans|dans|sur|pas)\b'
+        $allowed = 'Français|passer le menu en français'
+        Assert-Empty @($script:WOStrings.Values | Where-Object { $_ -cmatch $fr -and $_ -notmatch $allowed }) 'français resté dans en.json :'
+    }
+    finally { Import-WOLanguage 'fr' $root }
+}
+
+Test-Case 'T : français par défaut, anglais sur demande, {0} rempli' {
+    Assert-True ((T 'Retour') -eq 'Retour') 'en français, T doit rendre le texte tel quel'
+    Assert-True ((T 'Journal : {0}' 'x') -eq 'Journal : x') 'T ne remplit pas {0}'
+    Import-WOLanguage 'en' $root
+    try {
+        Assert-True ((T 'Retour') -ceq 'Back' -and (T 'retour') -ceq 'back') 'Retour et retour doivent rester deux textes'
+        Assert-True ((T 'Journal : {0}' 'x') -eq 'Log: x') 'traduction avec {0} incorrecte'
+        Assert-True ((T 'texte absent du fichier') -eq 'texte absent du fichier') 'un texte absent doit rester en français'
+    }
+    finally { Import-WOLanguage 'fr' $root }
 }
 
 # ---------------------------------------------------------------- Vérification (écran V)
@@ -749,7 +809,7 @@ if ($git -and (Test-Path -LiteralPath (Join-Path $root '.git'))) {
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             $z = [IO.Compression.ZipFile]::OpenRead($tmp)
             $names = @($z.Entries | ForEach-Object FullName); $z.Dispose()
-            foreach ($n in 'Shushwin/Start.ps1', 'Shushwin/Shushwin.cmd', 'Shushwin/VERSION', 'Shushwin/assets/shushwin.ico', 'Shushwin/install.ps1', 'Shushwin/Update.cmd') { Assert-True ($names -contains $n) "$n absent du zip (fichier non commité ?)" }
+            foreach ($n in 'Shushwin/Start.ps1', 'Shushwin/Shushwin.cmd', 'Shushwin/VERSION', 'Shushwin/assets/shushwin.ico', 'Shushwin/install.ps1', 'Shushwin/Update.cmd', 'Shushwin/lang/en.json') { Assert-True ($names -contains $n) "$n absent du zip (fichier non commité ?)" }
             Assert-Empty ($names | Where-Object { $_ -like 'Shushwin/tools/*' -or $_ -like 'Shushwin/.git*' -or $_ -like '*context.md' -or $_ -like 'Shushwin/backups/*' }) 'ne devrait pas être dans le zip :'
         }
         finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
@@ -764,7 +824,7 @@ if ($git -and (Test-Path -LiteralPath (Join-Path $root '.git'))) {
 if ($Full) {
     Group-Tests 'Simulation complète (lit l''état réel du PC)'
     Test-Case 'Profil Complet simulé sans erreur' {
-        $out = & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Start.ps1') -Profil Complet -DryRun -Yes -NoRestorePoint 2>&1 | Out-String
+        $out = & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Start.ps1') -Lang fr -Profil Complet -DryRun -Yes -NoRestorePoint 2>&1 | Out-String
         $m = [regex]::Match($out, '(\d+) erreur\(s\)')
         Assert-True $m.Success 'bilan de simulation introuvable'
         Assert-True ($m.Groups[1].Value -eq '0') "$($m.Groups[1].Value) erreur(s) dans la simulation"

@@ -140,8 +140,8 @@ function Show-WOScanProgress {
     # Barre de progression sur une ligne, réécrite sur place.
     param([int]$Index, [int]$Total, $Tweak, [switch]$Done)
     if (-not $script:WOVT) {
-        if ($Done) { Write-Progress -Activity 'Analyse du PC' -Completed }
-        else { Write-Progress -Activity 'Analyse du PC' -Status ('{0}  {1}' -f $Tweak.id, $Tweak.title) -PercentComplete ([int](100 * $Index / [Math]::Max(1, $Total))) }
+        if ($Done) { Write-Progress -Activity (T 'Analyse du PC') -Completed }
+        else { Write-Progress -Activity (T 'Analyse du PC') -Status ('{0}  {1}' -f $Tweak.id, $Tweak.title) -PercentComplete ([int](100 * $Index / [Math]::Max(1, $Total))) }
         return
     }
     $width = 32
@@ -158,7 +158,7 @@ function Show-WOScanProgress {
     $label = '{0}  {1}' -f $Tweak.id, $Tweak.title
     $room = [Math]::Max(10, $win - 2 - 15 - $width - 8 - 3)
     if ($label.Length -gt $room) { $label = $label.Substring(0, $room - 1) + '…' }
-    Write-Host ("`r  " + (Ink 'Analyse du PC  ' 'soft') + $bar + '  ' + (Ink $pct 'text!') + '   ' + (Ink $label.PadRight($room) 'dim')) -NoNewline
+    Write-Host ("`r  " + (Ink (T 'Analyse du PC  ') 'soft') + $bar + '  ' + (Ink $pct 'text!') + '   ' + (Ink $label.PadRight($room) 'dim')) -NoNewline
 }
 
 function Write-WOLogStyled {

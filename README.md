@@ -2,147 +2,159 @@
 
 # ⚡ Shushwin
 
-**Optimisation de Windows 11 par profils : simulée, sauvegardée, annulable.**
-Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'anti-triche exige.
+**Profile-based Windows 11 optimization: simulated, backed up, reversible.**
+For a gaming PC (FACEIT, Vanguard: nothing the anti-cheat requires is ever touched) or a work PC.
+
+🇬🇧 English · 🇫🇷 [Français](README.fr.md)
 
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
 ![FACEIT compatible](https://img.shields.io/badge/FACEIT-compatible-FF5500?style=for-the-badge&logo=faceit&logoColor=white)
 ![Version 1.1.3](https://img.shields.io/badge/version-1.1.3-C792EA?style=for-the-badge)
-![Licence MIT](https://img.shields.io/badge/licence-MIT-2EA44F?style=for-the-badge)
+![License MIT](https://img.shields.io/badge/license-MIT-2EA44F?style=for-the-badge)
 
-[Installer](#installation) · [Le menu](#menu) · [Ce qui est optimisé](#reglages) · [Sécurité](#securite) · [Tests](#tests) · [Ligne de commande](#cli)
+[Install](#installation) · [The menu](#menu) · [What gets optimized](#settings) · [Safety](#safety) · [Tests](#tests) · [Command line](#cli)
 
 </div>
 
 ---
 
-## ✨ En bref
+## ✨ At a glance
 
 |  |  |
 |---|---|
-| 🔍 **Analyse d'abord** | Chaque écran lit l'état réel du PC et n'applique que ce qui reste à faire. |
-| 🧪 **Simulation** | Voir chaque changement avant de l'appliquer, sans rien modifier. |
-| 💾 **Sauvegarde et annulation** | État d'origine enregistré, export `.reg`, point de restauration, `Rollback.ps1` par application. |
-| 🛡️ **Garde-fous FACEIT** | TPM 2.0, Secure Boot, VBS, HVCI et IOMMU sont protégés, même si un fichier du catalogue est modifié. |
-| ✅ **Vérification à la demande** | Repère les réglages que Windows a défaits après une mise à jour. Aucune tâche planifiée. |
-| 🔄 **Mise à jour en un clic** | `Update.cmd` récupère la dernière version en gardant les sauvegardes. |
-| 🧹 **Purge des journaux** | Supprime les vieilles simulations et vieux rapports, jamais ce qui sert à annuler. |
-| 🧪 **Tests automatiques** | `Test.ps1` vérifie fichiers, catalogue, profils, garde-fous et confidentialité, sans rien installer. |
+| 🔍 **Scan first** | Every screen reads the PC's real state and only applies what is left to do. |
+| 🧪 **Simulation** | See each change before applying it, without changing anything. |
+| 💾 **Backup and undo** | Original state saved, `.reg` export, restore point, one `Rollback.ps1` per application. |
+| 🎮 **Gaming or office** | The usage chosen at first launch sets the profiles: gaming settings only apply in Gaming mode. |
+| 🛡️ **Guard rails** | TPM 2.0, Secure Boot, VBS, HVCI and IOMMU are protected in both usages, even if a catalog file is edited. |
+| ✅ **On-demand check** | Spots the settings Windows undid after an update. No scheduled task. |
+| 🌐 **English or French** | Follows the Windows language; key `L` or `-Lang` to switch. |
+| 🔄 **One-click update** | `Update.cmd` fetches the latest version and keeps your backups. |
+| 🧪 **Automatic tests** | `Test.ps1` checks files, catalog, profiles, guard rails, translations and privacy, without installing anything. |
 
 ---
 
 <a id="installation"></a>
 
-## 📦 Installation
+## 📦 Install
 
-Dans une console **PowerShell** (pas besoin d'admin) :
+In a **PowerShell** console (no admin needed):
 
 ```powershell
 irm https://github.com/JaimesLesAbricot/Shushwin/releases/latest/download/get.ps1 | iex
 ```
 
-Elle télécharge la dernière version dans `%LOCALAPPDATA%\Shushwin`, crée le raccourci **Shushwin** sur le Bureau (avec son icône) et ouvre le menu.
+It downloads the latest version to `%LOCALAPPDATA%\Shushwin`, creates the **Shushwin** desktop shortcut (with its icon) and opens the menu.
 
 > [!NOTE]
-> Tant que le dépôt est **privé**, cette commande ne fonctionne pas encore : utilise celle ci-dessous.
+> While the repository is **private**, this command does not work yet: use the one below.
 
 <details>
-<summary>🔒 Dépôt privé : installation avec GitHub CLI</summary>
+<summary>🔒 Private repository: install with GitHub CLI</summary>
 
 ```powershell
 winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements; $env:Path += ";$env:ProgramFiles\GitHub CLI"; gh auth status *>$null; if ($LASTEXITCODE -ne 0) { gh auth login --hostname github.com --git-protocol https --web }; gh release download --repo JaimesLesAbricot/Shushwin --pattern install.ps1 --dir $env:TEMP --clobber; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install.ps1"
 ```
 
-| Étape | Ce qui se passe |
+| Step | What happens |
 |:---:|---|
-| 1 | Installe GitHub CLI s'il manque (Windows peut demander l'accord administrateur). |
-| 2 | Si tu n'es pas connecté : un code `XXXX-XXXX` s'affiche dans la console, le navigateur s'ouvre, colle le code et valide. |
-| 3 | Télécharge la dernière Release dans `%LOCALAPPDATA%\Shushwin`, crée le raccourci et ouvre le menu. |
+| 1 | Installs GitHub CLI if missing (Windows may ask for administrator consent). |
+| 2 | If you are not signed in: an `XXXX-XXXX` code appears in the console, the browser opens, paste the code and confirm. |
+| 3 | Downloads the latest Release to `%LOCALAPPDATA%\Shushwin`, creates the shortcut and opens the menu. |
 
 </details>
 
-### 🎒 Version portable
+### 🎒 Portable version
 
-Télécharge **`Shushwin.zip`** depuis la page [Releases](https://github.com/JaimesLesAbricot/Shushwin/releases/latest), extrais-le où tu veux (clé USB comprise) et double-clique sur **`Shushwin.cmd`**. Rien n'est installé ; les sauvegardes se rangent dans le dossier `backups\` à côté.
+Download **`Shushwin.zip`** from the [Releases](https://github.com/JaimesLesAbricot/Shushwin/releases/latest) page, extract it anywhere (USB drive included) and double-click **`Shushwin.cmd`**. Nothing is installed; backups go to the `backups\` folder next to it.
 
-### 🔄 Mettre à jour
+### 🔄 Update
 
-Double-clic sur **`Update.cmd`** dans `%LOCALAPPDATA%\Shushwin` (ou relancer la commande d'installation) : récupère la dernière Release. Le dossier `backups\` est conservé, tes annulations restent possibles.
+Double-click **`Update.cmd`** in `%LOCALAPPDATA%\Shushwin` (or run the install command again): it fetches the latest Release. The `backups\` folder is kept, so your rollbacks stay possible.
 
 > [!TIP]
-> Sur une copie de développement (dossier cloné avec git), l'installateur refuse de l'écraser : utilise `git pull`.
+> On a development copy (folder cloned with git), the installer refuses to overwrite it: use `git pull`.
 
 ---
 
-## 🚀 Lancer
+## 🚀 Run
 
-Double-clic sur le raccourci du Bureau ou sur **`Shushwin.cmd`** : il passe outre la stratégie d'exécution de Windows pour ce lancement seulement.
+Double-click the desktop shortcut or **`Shushwin.cmd`**: it bypasses the Windows execution policy for this launch only.
 
-Le menu tourne **sans droits administrateur** : analyse, bilan, simulation et rapport s'y font.
-Pour appliquer ou annuler, Windows demande l'accord administrateur et l'opération s'ouvre dans une fenêtre à part. Sous PowerShell 7, le script se relance tout seul sous 5.1.
+The menu runs **without administrator rights**: scan, summary, simulation and report all work there.
+To apply or undo, Windows asks for administrator consent and the operation opens in a separate window. Under PowerShell 7, the script relaunches itself under 5.1.
 
 ---
 
 <a id="menu"></a>
 
-## 🎛️ Le menu
+## 🎛️ The menu
 
-L'accueil résume le PC et les droits, l'état des exigences FACEIT (en vert ou en rouge), la dernière application et la dernière vérification (avec les nettoyages possibles). Dans chaque écran, `R` ou Échap revient en arrière.
+At first launch, the menu asks how the PC is used: **Gaming** or **Office**. The home screen sums up the PC and your rights, the guard rails ("Anti-cheat" in Gaming, "Security" in Office), the last application and the last check (with possible cleanups). In every screen, `R` or Esc goes back.
 
-| Touche | Action | Détail |
+| Key | Action | Details |
 |:---:|---|---|
-| `1` | **Profil Prudent** | Réglages verts uniquement, sans effet de bord connu, pour n'importe quel PC. |
-| `2` | **Profil Complet** | Verts et orange validés, pensé pour un PC de jeu et de dev. |
-| `3` | **Choix libre** | Tous les réglages par module. On coche `1,3` ou `2-5`, `T` pour tout ce qui reste. |
-| `V` | **Vérifier** | En place, **défaits** par Windows, pas encore appliqués, à lire en admin. Les nettoyages sont proposés à part avec la place à gagner (`N`). `D` réapplique les défaits ; après une application, la vérification est refaite. |
-| `4` | **Rapport** | Garde-fous, sécurité, pilotes, BIOS, stabilité sur 30 jours, SSD et gros dossiers, démarrage, réseau, conseils CS2. `H` l'ouvre en HTML. |
-| `5` | **Applications** | Installation de logiciels avec winget. |
-| `6` | **Annuler** | Revenir sur une application précédente, avec date et réglages concernés. |
-| `7` | **Sauvegardes** | Inventaire par type, purge des vieux journaux, ouverture du dossier. |
-| `W` | **Widgets (gpedit)** | Démarche pas à pas pour la seule étape manuelle (affiché tant qu'elle n'est pas faite). |
-| `A` | **Passer en admin** | Rouvre le menu en administrateur : tout se lit, plus d'accord à chaque application. |
+| `1` | **Safe profile** | Green settings only, no known side effect. |
+| `2` | **Full profile** | Green and reviewed orange settings. |
+| `U` | **Usage** | Gaming or Office: changes profiles `1` and `2` and the check. |
+| `3` | **Custom choice** | All settings by module. Tick `1,3` or `2-5`, `T` for everything left. |
+| `V` | **Check** | In place, **undone** by Windows, not applied yet, admin read needed. Cleanups are offered separately with the space to gain (`N`). `D` reapplies what was undone; after an application, the check runs again. |
+| `4` | **Report** | Guard rails, security, drivers, BIOS, 30-day stability, SSDs and large folders, startup, network, CS2 tips. `H` opens it as HTML. |
+| `5` | **Apps** | Install software with winget. |
+| `6` | **Undo** | Revert a previous application, with its date and settings. |
+| `7` | **Backups** | Inventory by type, purge of old logs, open the folder. |
+| `W` | **Widgets (gpedit)** | Step-by-step guide for the only manual step (shown until it is done). |
+| `A` | **Switch to admin** | Reopens the menu as administrator: everything is readable, no prompt at each application. |
+| `L` | **Français** | Switches the menu to French (and back); the choice is kept. |
 
-Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` applique, `S` simule. Une touche suffit partout, `Échap` revient en arrière.
+The four profiles:
+
+| | Safe (green) | Full (green + orange) |
+|---|:---:|:---:|
+| 🎮 **Gaming**: High performance, Game Mode, mouse, USB, CS2, FACEIT and Vanguard check | 81 | 134 |
+| 💼 **Office**: privacy, AI, interface, cleanup, security, no gaming settings | 75 | 122 |
+
+In a profile, the summary shows what is in place and what is left: `A` applies, `S` simulates. One key is enough everywhere.
 
 ---
 
-<a id="reglages"></a>
+<a id="settings"></a>
 
-## 🧩 Ce qui est optimisé
+## 🧩 What gets optimized
 
-137 réglages répartis en 13 modules. 🟢 **vert** : sans risque connu · 🟠 **orange** : contrepartie à connaître, expliquée dans le bilan.
+137 settings in 13 modules. 🟢 **green**: no known risk · 🟠 **orange**: a trade-off to know about, explained in the summary.
 
-| Module | Contenu | 🟢 | 🟠 |
+| Module | Content | 🟢 | 🟠 |
 |---|---|:---:|:---:|
-| `PRIV` | Vie privée et télémétrie (presse-papiers, recherche, écran de verrouillage, accès des applis…) | 21 | 4 |
-| `IA` | IA, pubs et suggestions (Copilot, Recall, Widgets, Bloc-notes…) | 12 | 1 |
-| `APP` | Applis préinstallées, Xbox, Edge et OneDrive (Gaming Services et Minecraft gardés) | 4 | 3 |
-| `SVC` | Services et tâches planifiées | 10 | 1 |
-| `WU` | Windows Update (heures d'activité, prévenir avant redémarrage…) | 6 | 2 |
-| `PERF` | Performance et jeu | 16 | 2 |
-| `UI` | Interface et Explorateur (menu clic droit complet, raccourcis d'accessibilité…) | 17 | – |
-| `NET` | Réseau (économie d'énergie, DNS chiffré, WPAD) | 4 | 1 |
-| `CLEAN` | Nettoyage disque (vidages mémoire, journaux, anciens pilotes, stockage réservé ; Windows.old toujours gardé) | 7 | 3 |
-| `DRV` | Pilotes et BIOS (rapports) | 4 | – |
-| `TIER` | Logiciels tiers et rapport démarrage | 4 | – |
-| `TEL` | Télémétrie de Firefox, Office et VS Code | 3 | – |
-| `SEC` | Sécurité (SMBv1, LLMNR, NetBIOS, AutoRun, Bureau à distance, macros Office…) | 10 | 2 |
+| `PRIV` | Privacy and telemetry (clipboard, search, lock screen, app access…) | 21 | 4 |
+| `IA` | AI, ads and suggestions (Copilot, Recall, Widgets, Notepad…) | 12 | 1 |
+| `APP` | Preinstalled apps, Xbox, Edge and OneDrive (Gaming Services and Minecraft kept) | 4 | 3 |
+| `SVC` | Services and scheduled tasks | 10 | 1 |
+| `WU` | Windows Update (active hours, warn before restart…) | 6 | 2 |
+| `PERF` | Performance and gaming | 16 | 2 |
+| `UI` | Interface and File Explorer (full right-click menu, accessibility shortcuts…) | 17 | – |
+| `NET` | Network (power saving, encrypted DNS, WPAD) | 4 | 1 |
+| `CLEAN` | Disk cleanup (memory dumps, logs, old drivers, reserved storage; Windows.old always kept) | 7 | 3 |
+| `DRV` | Drivers and BIOS (reports) | 4 | – |
+| `TIER` | Third-party software and startup report | 4 | – |
+| `TEL` | Firefox, Office and VS Code telemetry | 3 | – |
+| `SEC` | Security (SMBv1, LLMNR, NetBIOS, AutoRun, Remote Desktop, Office macros…) | 10 | 2 |
 
 > [!IMPORTANT]
-> **Jamais touché** : VBS, HVCI, hyperviseur, Secure Boot, TPM, DEP, service FACEIT, Windows Update, BITS, Microsoft Store et Defender (aucune exclusion).
+> **Never touched**: VBS, HVCI, hypervisor, Secure Boot, TPM, DEP, the FACEIT service, Windows Update, BITS, Microsoft Store and Defender (no exclusions).
 
 ---
 
-<a id="securite"></a>
+<a id="safety"></a>
 
-## 🛡️ Sécurité
+## 🛡️ Safety
 
-- 📝 Avant chaque modification, l'état réel est enregistré dans `backups\<date>-application\state.json`.
-- ↩️ `Rollback.ps1` dans ce dossier remet tout dans l'état d'origine (les applis supprimées sont réenregistrées si possible, sinon le lien du Store est donné).
-- 🧷 Point de restauration système et export `.reg` des clés touchées avant chaque application.
-- 🧹 La purge (touche `7` ou `-Purge`) ne supprime que les journaux de simulation, de rapport et de vérification, en gardant les 3 plus récents de chaque type. Les dossiers d'application ne sont **jamais** supprimés.
-- 🚫 Les garde-fous de `core\Common.ps1` refusent de toucher aux services, paquets et clés protégés, même si un JSON du catalogue est modifié.
+- 📝 Before each change, the real state is saved in `backups\<date>-application\state.json`.
+- ↩️ `Rollback.ps1` in that folder puts everything back as it was (removed apps are re-registered when possible, otherwise the Store link is given).
+- 🧷 System restore point and `.reg` export of the touched keys before each application.
+- 🧹 The purge (key `7` or `-Purge`) only deletes simulation, report and check logs, keeping the 3 most recent of each type. Application folders are **never** deleted.
+- 🚫 The guard rails in `core\Common.ps1` refuse to touch protected services, packages and keys, even if a catalog JSON is edited.
 
 ---
 
@@ -151,51 +163,53 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 ## 🧪 Tests
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Test.ps1         # tests rapides, sur des éléments jetables supprimés ensuite (en admin : tout est testé)
-powershell -ExecutionPolicy Bypass -File .\Test.ps1 -Full   # + simulation complète du profil Complet
+powershell -ExecutionPolicy Bypass -File .\Test.ps1         # quick tests, on throwaway items deleted afterwards (as admin: everything is tested)
+powershell -ExecutionPolicy Bypass -File .\Test.ps1 -Full   # + full simulation of the Full profile
 ```
 
-| Groupe | Ce qui est vérifié |
+| Group | What is checked |
 |---|---|
-| Fichiers | BOM des `.ps1`, syntaxe PowerShell, CRLF des `.cmd`, JSON valides |
-| Catalogue | Identifiants uniques et bien préfixés, risques, actions, scripts existants, conditions connues |
-| Profils | Réglages existants, Prudent inclus dans Complet et **100 % vert** |
-| Garde-fous | Aucune action ne vise un élément protégé ; VBS, Secure Boot, FACEIT, Defender bien refusés |
-| Vérification | Nettoyages et rapports hors de la référence, CLEAN-10 vérifié, réglage illisible sans admin ni « à faire » ni défait |
-| Purge | Plan correct, dossiers d'application jamais touchés, rien hors de `backups\` |
-| Appliquer puis annuler | Moteur réel sur une clé jetable de `HKCU` : application, deuxième passage, annulation identique à l'origine |
-| Services et tâches | Tâche jetable désactivée puis réactivée ; faux service (en admin) changé puis remis, absents vus « en place » |
-| Nettoyage et HTML | Nettoyage par âge dans un dossier jetable ; rapport HTML complet et échappé |
-| Confidentialité | Aucune adresse e-mail personnelle dans les fichiers ni dans l'historique git |
+| Files | `.ps1` BOM, PowerShell syntax, `.cmd` CRLF, valid JSON |
+| Catalog | Unique, well-prefixed ids, risks, actions, existing scripts, known conditions |
+| Profiles | Four profiles (usage × level), Safe included in Full and **100 % green**, Office without gaming settings |
+| Languages | Every text translated in `lang\en.json`, same `{0}` fields, no orphan translation or leftover French |
+| Guard rails | No action targets a protected item; VBS, Secure Boot, FACEIT, Defender are refused |
+| Check | Cleanups and reports outside the baseline, CLEAN-10 checked, unreadable setting neither "to do" nor undone |
+| Purge | Correct plan, application folders never touched, nothing outside `backups\` |
+| Apply then undo | Real engine on a throwaway `HKCU` key: apply, second pass, rollback identical to the original |
+| Services and tasks | Throwaway task disabled then re-enabled; fake service (as admin) changed then restored |
+| Cleanup and HTML | Age-based cleanup in a throwaway folder; full, escaped HTML report |
+| Privacy | No personal email address in the files or in the git history |
 
-Le code de sortie vaut le nombre de tests en échec : à lancer avant chaque commit.
+The exit code is the number of failed tests: run it before each commit.
 
 ---
 
 <a id="cli"></a>
 
-## 💻 Ligne de commande
+## 💻 Command line
 
 ```powershell
-.\Start.ps1 -Profil Complet -DryRun            # simulation, rien n'est modifié
-.\Start.ps1 -Profil Complet -Module PRIV       # applique un seul module
-.\Start.ps1 -Id PERF-11 -DryRun                # réglage hors profil (MPO)
-.\Start.ps1 -Report                            # garde-fous FACEIT, pilotes, BIOS, stabilité, SSD, réseau
-.\Start.ps1 -Apps -AppCategory Jeu             # applis winget d'une catégorie
-.\Start.ps1 -Rollback .\backups\<dossier>      # annule une exécution
-.\Start.ps1 -Check                             # vérification en console (comme V dans le menu)
-.\Start.ps1 -Purge -DryRun                     # vieux journaux qui seraient supprimés
-.\Start.ps1 -Purge -Keep 5                     # purge en gardant les 5 plus récents par type
+.\Start.ps1 -Profil Full -DryRun               # simulation, nothing is changed
+.\Start.ps1 -Usage Office -Profil Safe         # office profile (Gaming by default, or as set in the menu)
+.\Start.ps1 -Profil Full -Module PRIV          # applies a single module
+.\Start.ps1 -Id PERF-11 -DryRun                # setting outside profiles (MPO)
+.\Start.ps1 -Report                            # guard rails, drivers, BIOS, stability, SSD, network
+.\Start.ps1 -Apps -AppCategory Jeu             # winget apps of one category
+.\Start.ps1 -Rollback .\backups\<folder>       # undoes a run
+.\Start.ps1 -Check                             # console check (like V in the menu)
+.\Start.ps1 -Purge -Keep 5                     # purge, keeping the 5 most recent per type
+.\Start.ps1 -Lang en                           # force English (fr for French)
 ```
 
 <details>
-<summary>Autres options</summary>
+<summary>Other options</summary>
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `-Yes` | Aucune question. |
-| `-NoRestorePoint` | Pas de point de restauration. |
-| `-NoDefaultUser` | Ne touche pas au profil des nouveaux comptes. |
+| `-Yes` | No questions. |
+| `-NoRestorePoint` | No restore point. |
+| `-NoDefaultUser` | Does not touch the profile used for new accounts. |
 
 </details>
 
@@ -204,45 +218,36 @@ Le code de sortie vaut le nombre de tests en échec : à lancer avant chaque com
 ## 🗂️ Structure
 
 <details>
-<summary>Voir l'arborescence</summary>
+<summary>Show the tree</summary>
 
 ```text
 Shushwin/
-├── Start.ps1            paramètres, relance admin, exécutions
-├── Shushwin.cmd      lanceur (double-clic)
-├── get.ps1              amorce de l'installation en une commande (irm | iex)
-├── install.ps1          installation et mise à jour depuis la dernière Release
-├── VERSION              numéro de version (Release vX.Y.Z)
-├── Update.cmd           mise à jour en un clic
-├── Test.ps1             tests automatiques (sans dépendance)
-├── core/
-│   ├── Menu.ps1         accueil du menu interactif
-│   ├── Screens.ps1      autres écrans (bilan, vérification, choix, annulation)
-│   ├── Layout.ps1       mise en page, saisie, rendu du rapport
-│   ├── Style.ps1        couleurs 24 bits, dégradés, cadres
-│   ├── Engine.ps1       moteur : simulation, sauvegarde, annulation
-│   ├── Detect.ps1       détection du matériel, garde-fous FACEIT
-│   ├── Custom.ps1       réglages scriptés
-│   ├── Reports.ps1      rapports en lecture seule
-│   ├── Maintenance.ps1  vérification (V) et purge des sauvegardes
-│   └── Common.ps1       journal, registre, listes protégées
-├── catalog/             un fichier JSON par module, un objet par réglage
-├── profiles/            Prudent et Complet
-├── apps/winget.json     applications proposées
-├── assets/shushwin.ico  icône du raccourci
-├── tools/               New-Icon.ps1 (icône), New-Release.ps1 (publication) ; hors du zip
-└── backups/             journaux, états, annulations (propres à chaque PC, hors du dépôt)
+├── Start.ps1            parameters, admin relaunch, runs
+├── Shushwin.cmd         launcher (double-click)
+├── get.ps1              one-command install bootstrap (irm | iex)
+├── install.ps1          install and update from the latest Release
+├── VERSION              version number (Release vX.Y.Z)
+├── Update.cmd           one-click update
+├── Test.ps1             automatic tests (no dependency)
+├── core/                menu, screens, engine, detection, scripted settings, reports
+├── catalog/             one JSON file per module, one object per setting (written in French)
+├── profiles/            gaming-safe, gaming-full, office-safe, office-full
+├── lang/en.json         English translations (the French text is the key)
+├── apps/winget.json     proposed apps
+├── assets/shushwin.ico  shortcut icon
+├── tools/               New-Icon.ps1 (icon), New-Release.ps1 (publishing); not in the zip
+└── backups/             logs, states, rollbacks (specific to each PC, not in the repo)
 ```
 
 </details>
 
 > [!WARNING]
-> Les fichiers `.ps1` doivent rester en **UTF-8 avec BOM**, sinon les accents cassent sous PowerShell 5.1. Le `.gitattributes` fait garder à git chaque fichier octet pour octet.
+> `.ps1` files must stay **UTF-8 with BOM**, otherwise accents break under PowerShell 5.1. `.gitattributes` makes git keep every file byte for byte.
 
 ---
 
 <div align="center">
 
-Licence [MIT](LICENSE)
+License [MIT](LICENSE)
 
 </div>

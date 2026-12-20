@@ -11,7 +11,7 @@
         { "id": "FACEITLTD.FACEITClient", "name": "FACEIT", "note": "installe aussi FACEIT AC" },
         { "id": "Blizzard.BattleNet", "name": "Battle.net" },
         { "id": "EpicGames.EpicGamesLauncher", "name": "Epic Games Launcher" },
-        { "id": "Mojang.MinecraftLauncher", "name": "Launcher Minecraft" }
+        { "id": "Mojang.MinecraftLauncher", "name": "Minecraft Launcher" }
       ]
     },
     {

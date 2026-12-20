@@ -56,10 +56,10 @@ function Get-WOCleanupTweaks {
 function Get-WOCleanupGain {
     # Ce que rapporterait un nettoyage, d'après l'analyse : place libérée, versions retirées, ou rien de mesurable.
     param($Status)
-    if ($Status.State -eq 'unknown') { return 'à lire en admin' }
+    if ($Status.State -eq 'unknown') { return (T 'à lire en admin') }
     if ($Status.Size -gt 0) { return ('≈ ' + (Format-WOSize $Status.Size)) }
-    if ($Status.Items -gt 0) { return ('{0} élément(s)' -f $Status.Items) }
-    return 'à lancer'
+    if ($Status.Items -gt 0) { return ((T '{0} élément(s)') -f $Status.Items) }
+    return (T 'à lancer')
 }
 
 function Save-WOCheckResult {
@@ -106,13 +106,13 @@ function Split-WOCheckStatuses {
 # et « apps » (installations winget) ne sont jamais supprimés.
 $script:WOPurgeableKinds = @('simulation', 'rapport', 'verification', 'apps-simulation', 'nettoyage')
 $script:WOBackupKindLabels = [ordered]@{
-    'application'     = 'Applications (annulables)'
-    'apps'            = 'Installations winget'
-    'simulation'      = 'Simulations'
-    'apps-simulation' = 'Simulations winget'
-    'rapport'         = 'Rapports'
-    'verification'    = 'Vérifications'
-    'nettoyage'       = 'Nettoyages'
+    'application'     = (T 'Applications (annulables)')
+    'apps'            = (T 'Installations winget')
+    'simulation'      = (T 'Simulations')
+    'apps-simulation' = (T 'Simulations winget')
+    'rapport'         = (T 'Rapports')
+    'verification'    = (T 'Vérifications')
+    'nettoyage'       = (T 'Nettoyages')
 }
 
 function Get-WOBackupInventory {
