@@ -32,12 +32,18 @@ function Test-Case {
     }
     catch { $ok = $false; $msg = $_.Exception.Message }
     $sw.Stop()
-    $null = $script:Results.Add([pscustomobject]@{ Group = $script:Group; Name = $Name; Ok = $ok; Message = $msg })
+    $null = $script:Results.Add([pscustomobject]@{ Group = $script:Group; Name = $Name; Ok = $ok; Skipped = $false; Message = $msg })
     if ($ok) { Write-Host ('    [OK]   {0}' -f $Name) -ForegroundColor Green }
     else {
         Write-Host ('    [ÉCHEC] {0}' -f $Name) -ForegroundColor Red
         foreach ($l in ($msg -split "`n")) { Write-Host "           $l" -ForegroundColor DarkYellow }
     }
+}
+
+function Skip-Case([string]$Name, [string]$Reason) {
+    # Test impossible dans ce contexte (droits, dépôt absent) : ni réussi ni en échec.
+    $null = $script:Results.Add([pscustomobject]@{ Group = $script:Group; Name = $Name; Ok = $true; Skipped = $true; Message = $Reason })
+    Write-Host ('    [SAUTÉ] {0} ({1})' -f $Name, $Reason) -ForegroundColor DarkGray
 }
 
 function Assert-True([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
@@ -431,6 +437,108 @@ finally {
     Remove-Item -LiteralPath $sbDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ---------------------------------------------------------------- Services et tâches (bac à sable)
+
+Group-Tests 'Services et tâches (bac à sable)'
+
+# Une tâche et un service jetables, créés pour le test puis supprimés : rien d'autre n'est touché.
+# La tâche n'a aucun déclencheur (elle ne peut jamais s'exécuter). Le service ne démarre jamais
+# et demande les droits admin : sans eux, son test est sauté.
+$tag = 'Shushwin-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+$sbDir = Join-Path ([IO.Path]::GetTempPath()) ('shushwin-svc-' + [guid]::NewGuid().ToString('N'))
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$saved = @{ DryRun = $script:WO.DryRun; BackupDir = $script:WO.BackupDir; LogFile = $script:WO.LogFile; VT = $script:WOVT; Stats = $script:WO.Stats }
+
+function New-TestTweak([string]$Id, [hashtable]$Action) {
+    # Même forme que le catalogue (passage par JSON).
+    return (@{ id = $Id; title = 'test'; risk = 'vert'; actions = @($Action) } | ConvertTo-Json -Depth 6 | ConvertFrom-Json)
+}
+
+function Invoke-TestRound([object[]]$Tweaks, [string]$Dir) {
+    # Une application dans son propre dossier de sauvegarde, comme une vraie exécution.
+    Reset-TestStats
+    $null = New-Item -ItemType Directory -Path $Dir -Force
+    $script:WO.BackupDir = $Dir
+    $script:WO.LogFile = Join-Path $Dir 'journal.log'
+    Invoke-WOTweaks $Tweaks 6>$null
+    return $script:WO.Stats.Clone()
+}
+
+function Invoke-TestRollback([string]$Dir) {
+    Reset-TestStats
+    $script:WO.BackupDir = $Dir
+    Invoke-WORollback $Dir 6>$null
+    return $script:WO.Stats.Clone()
+}
+
+try {
+    $null = New-Item -ItemType Directory -Path $sbDir
+    $script:WO.DryRun = $false
+    $script:WOVT = $false
+
+    Test-Case 'Tâche planifiée : désactiver puis annuler la remet active' {
+        $act = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0'
+        $null = Register-ScheduledTask -TaskName $tag -TaskPath '\' -Action $act -Description 'Test Shushwin, supprimée à la fin du test' -ErrorAction Stop
+        Assert-True ((Get-WOTaskState '\' $tag).enabled) 'la tâche de test n''est pas active au départ'
+        $tw = @(New-TestTweak 'TEST-T1' @{ type = 'task'; path = '\'; names = @($tag) })
+
+        $r = Invoke-TestRound $tw (Join-Path $sbDir 'tache-1')
+        Assert-True ($r.Applied -eq 1 -and $r.Failed -eq 0) "application : $($r.Applied) appliquée(s), $($r.Failed) échec(s)"
+        Assert-True (-not (Get-WOTaskState '\' $tag).enabled) 'la tâche est encore active'
+        Assert-True ((Get-ScheduledTask -TaskPath '\' -TaskName $tag).State -eq 'Disabled') 'Get-ScheduledTask ne la voit pas désactivée'
+
+        $r = Invoke-TestRound $tw (Join-Path $sbDir 'tache-2')
+        Assert-True ($r.Applied -eq 0 -and $r.Skipped -eq 1) "deuxième passage : $($r.Applied) appliquée(s), $($r.Skipped) déjà en place"
+
+        $r = Invoke-TestRollback (Join-Path $sbDir 'tache-1')
+        Assert-True ($r.Applied -eq 1 -and $r.Failed -eq 0) "annulation : $($r.Applied) restaurée(s), $($r.Failed) échec(s)"
+        Assert-True ((Get-WOTaskState '\' $tag).enabled) 'la tâche n''est pas réactivée après l''annulation'
+    }
+
+    Test-Case 'Tâche ou service absent : vu « en place », sans erreur ni écriture' {
+        $tw = @(
+            (New-TestTweak 'TEST-A1' @{ type = 'task'; path = '\Shushwin-Absent\'; names = @('Absente') }),
+            (New-TestTweak 'TEST-A2' @{ type = 'service'; name = "$tag-absent"; startup = 'Disabled' })
+        )
+        $st = @($tw | ForEach-Object { (Get-WOTweakStatus $_).State })
+        Assert-True (($st -join ',') -eq 'done,done') "états : $($st -join ', ')"
+        $r = Invoke-TestRound $tw (Join-Path $sbDir 'absent')
+        Assert-True ($r.Applied -eq 0 -and $r.Failed -eq 0 -and $r.Skipped -eq 2) "appliqués : $($r.Applied), échecs : $($r.Failed), déjà en place : $($r.Skipped)"
+        Assert-True (-not (Test-Path (Join-Path $sbDir 'absent\state.json'))) 'un state.json a été écrit pour rien'
+    }
+
+    if ($isAdmin) {
+        Test-Case 'Service : changer le démarrage puis annuler remet l''état d''origine' {
+            $null = & sc.exe create $tag binPath= "`"$env:SystemRoot\System32\svchost.exe`" -k ShushwinTest" start= demand DisplayName= 'Shushwin test (supprimé à la fin du test)'
+            Assert-True ($LASTEXITCODE -eq 0) "sc.exe create a échoué (code $LASTEXITCODE)"
+            $get = { (& $script:WOHandlers['service'].Get ([pscustomobject]@{ name = $tag })).startup }
+            Assert-True ((& $get) -eq 'Manual') "départ : $(& $get)"
+            $i = 0
+            foreach ($target in 'Disabled', 'AutomaticDelayed', 'Automatic') {
+                $i++
+                $tw = @(New-TestTweak "TEST-S$i" @{ type = 'service'; name = $tag; startup = $target })
+                $dir = Join-Path $sbDir "service-$i"
+                $r = Invoke-TestRound $tw $dir
+                Assert-True ($r.Applied -eq 1 -and $r.Failed -eq 0) "$target : $($r.Applied) appliqué(s), $($r.Failed) échec(s)"
+                Assert-True ((& $get) -eq $target) "$target demandé, $(& $get) lu"
+                $r = Invoke-TestRollback $dir
+                Assert-True ($r.Failed -eq 0) "annulation de $target : $($r.Failed) échec(s)"
+                Assert-True ((& $get) -eq 'Manual') "après annulation de $target : $(& $get) au lieu de Manual"
+            }
+            $svc = Get-Service -Name $tag -ErrorAction SilentlyContinue
+            Assert-True ($svc -and $svc.Status -eq 'Stopped') 'le service de test a démarré'
+        }
+    }
+    else { Skip-Case 'Service : changer le démarrage puis annuler remet l''état d''origine' 'droits administrateur requis' }
+}
+finally {
+    $script:WO.DryRun = $saved.DryRun; $script:WO.BackupDir = $saved.BackupDir; $script:WO.LogFile = $saved.LogFile
+    $script:WOVT = $saved.VT; $script:WO.Stats = $saved.Stats
+    Unregister-ScheduledTask -TaskName $tag -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+    if ($isAdmin -and (Get-Service -Name $tag -ErrorAction SilentlyContinue)) { $null = & sc.exe delete $tag }
+    Remove-Item -LiteralPath $sbDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 # ---------------------------------------------------------------- Confidentialité
 
 Group-Tests 'Confidentialité du dépôt'
@@ -488,6 +596,11 @@ if ($Full) {
 $failed = @($script:Results | Where-Object { -not $_.Ok })
 Write-Host ''
 if ($failed.Count) { Write-Host ("  {0} test(s) en échec sur {1}." -f $failed.Count, $script:Results.Count) -ForegroundColor Red }
-else { Write-Host ("  Les {0} tests passent." -f $script:Results.Count) -ForegroundColor Green }
+else {
+    $skipped = @($script:Results | Where-Object Skipped).Count
+    $ran = $script:Results.Count - $skipped
+    $note = if ($skipped) { " ({0} sauté(s) : relancer en administrateur pour tout tester)" -f $skipped } else { '' }
+    Write-Host ("  Les {0} tests passent.{1}" -f $ran, $note) -ForegroundColor Green
+}
 Write-Host ''
 exit $failed.Count
