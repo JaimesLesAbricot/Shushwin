@@ -79,6 +79,7 @@ try {
     if ($src.Count -ne 1 -or -not (Test-Path -LiteralPath (Join-Path $src[0].FullName 'Start.ps1'))) { Stop-Install 'archive inattendue (Start.ps1 introuvable).' }
     $src = $src[0].FullName
     $commit = ($src -split '-')[-1]
+    if ($commit.Length -gt 7) { $commit = $commit.Substring(0, 7) }
 
     # ------------------------------------------------------------ Copie (backups\ conservé)
 
