@@ -212,11 +212,15 @@ Shushwin/
 ├── Update.cmd           mise à jour en un clic
 ├── Test.ps1             tests automatiques (sans dépendance)
 ├── core/
-│   ├── Menu.ps1         écrans du menu interactif
+│   ├── Menu.ps1         accueil du menu interactif
+│   ├── Screens.ps1      autres écrans (bilan, vérification, choix, annulation)
+│   ├── Layout.ps1       mise en page, saisie, rendu du rapport
 │   ├── Style.ps1        couleurs 24 bits, dégradés, cadres
 │   ├── Engine.ps1       moteur : simulation, sauvegarde, annulation
 │   ├── Detect.ps1       détection du matériel, garde-fous FACEIT
-│   ├── Custom.ps1       réglages scriptés et rapports
+│   ├── Custom.ps1       réglages scriptés
+│   ├── Reports.ps1      rapports en lecture seule
+│   ├── Maintenance.ps1  vérification (V) et purge des sauvegardes
 │   └── Common.ps1       journal, registre, listes protégées
 ├── catalog/             un fichier JSON par module, un objet par réglage
 ├── profiles/            Prudent et Complet

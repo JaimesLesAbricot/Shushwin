@@ -1,10 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    Shushwin : tests automatiques, sans dépendance (pas de Pester), en lecture seule.
+    Shushwin : tests automatiques, sans dépendance (pas de Pester).
 
 .DESCRIPTION
     Vérifie les fichiers (BOM, syntaxe, fins de ligne), le catalogue, les profils, les garde-fous,
-    la purge des sauvegardes et l'absence de données personnelles dans le dépôt.
+    la purge des sauvegardes, l'application puis l'annulation (sur une clé jetable de HKCU, supprimée ensuite)
+    et l'absence de données personnelles dans le dépôt. Rien d'autre dans Windows n'est modifié.
     À lancer avant chaque commit :  powershell -ExecutionPolicy Bypass -File .\Test.ps1
     -Full ajoute une simulation complète du profil Complet (plus lent, lit l'état réel du PC).
     Code de sortie : nombre de tests en échec (0 = tout est bon).
@@ -47,7 +48,8 @@ function Assert-Empty($List, [string]$Message) {
 
 # ---------------------------------------------------------------- Chargement
 
-foreach ($c in 'Common', 'Style', 'Detect', 'Engine', 'Custom', 'Menu') { . (Join-Path $root "core\$c.ps1") }
+$script:CoreFiles = 'Common', 'Style', 'Detect', 'Engine', 'Custom', 'Reports', 'Maintenance', 'Layout', 'Menu', 'Screens'
+foreach ($c in $script:CoreFiles) { . (Join-Path $root "core\$c.ps1") }
 $script:WO.Root = $root
 
 function Read-TestJson([string]$Path) { return ([IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) | ConvertFrom-Json) }
@@ -113,6 +115,16 @@ Test-Case 'Les .cmd sont en CRLF' {
     Assert-Empty ($tracked | Where-Object { $_ -like '*.cmd' } | Where-Object { [IO.File]::ReadAllText($_) -match '(?<!\r)\n' } | ForEach-Object { & $rel $_ }) 'fins de ligne LF :'
 }
 
+Test-Case 'Chaque fichier de core\ est chargé par Start.ps1' {
+    $start = [IO.File]::ReadAllText((Join-Path $root 'Start.ps1'))
+    $m = [regex]::Match($start, "foreach \(\`$c in ([^)]+)\)")
+    Assert-True $m.Success 'liste de chargement introuvable dans Start.ps1'
+    $list = @([regex]::Matches($m.Groups[1].Value, "'(\w+)'") | ForEach-Object { $_.Groups[1].Value })
+    Assert-True (($list -join ',') -eq ($script:CoreFiles -join ',')) "Start.ps1 et Test.ps1 ne chargent pas la même liste : $($list -join ', ')"
+    $files = @(Get-ChildItem -LiteralPath (Join-Path $root 'core') -Filter *.ps1 | ForEach-Object BaseName)
+    Assert-Empty ($files | Where-Object { $list -notcontains $_ }) 'jamais chargés :'
+}
+
 Test-Case 'Les .json se lisent' {
     $bad = foreach ($f in ($tracked | Where-Object { $_ -like '*.json' })) { try { $null = Read-TestJson $f } catch { "$(& $rel $f) : $($_.Exception.Message)" } }
     Assert-Empty $bad 'JSON invalide :'
@@ -146,7 +158,7 @@ Test-Case 'Types d''action connus, scripts et rapports existants' {
             $t = $_.Tweak
             foreach ($a in @($t.actions)) {
                 if ($known -notcontains $a.type) { "$($t.id) : type « $($a.type) »" }
-                elseif ($a.type -in 'script', 'report' -and -not $script:WOCustom.ContainsKey($a.name)) { "$($t.id) : script « $($a.name) » introuvable dans Custom.ps1" }
+                elseif ($a.type -in 'script', 'report' -and -not $script:WOCustom.ContainsKey($a.name)) { "$($t.id) : script « $($a.name) » introuvable dans Custom.ps1 ni Reports.ps1" }
             }
         }) 'actions invalides :'
 }
@@ -301,6 +313,123 @@ try {
     }
 }
 finally { Remove-Item -LiteralPath $sandbox -Recurse -Force -ErrorAction SilentlyContinue }
+
+# ---------------------------------------------------------------- Appliquer puis annuler (bac à sable)
+
+Group-Tests 'Appliquer puis annuler (bac à sable dans HKCU)'
+
+# Le vrai moteur (Invoke-WOTweaks, Invoke-WORollback, state.json) sur une clé jetable :
+# rien d'autre dans Windows n'est touché, la clé et le dossier sont supprimés à la fin.
+$sbKey = 'HKCU:\Software\Shushwin-Test-' + [guid]::NewGuid().ToString('N')
+$sbDir = Join-Path ([IO.Path]::GetTempPath()) ('shushwin-apply-' + [guid]::NewGuid().ToString('N'))
+$saved = @{ DryRun = $script:WO.DryRun; NoDefaultUser = $script:WO.NoDefaultUser; BackupDir = $script:WO.BackupDir; LogFile = $script:WO.LogFile; VT = $script:WOVT; Stats = $script:WO.Stats }
+
+function Get-TestRegSnapshot([string]$Path) {
+    # Toutes les clés et valeurs sous Path, avec leur type : sert à comparer avant / après.
+    $out = @()
+    if (-not (Test-Path -LiteralPath $Path)) { return $out }
+    foreach ($k in @(Get-Item -LiteralPath $Path) + @(Get-ChildItem -LiteralPath $Path -Recurse)) {
+        $rel = $k.Name.Substring($k.Name.IndexOf('Shushwin-Test-'))
+        $out += "clé $rel"
+        foreach ($n in ($k.GetValueNames() | Sort-Object)) {
+            $v = $k.GetValue($n, $null, 'DoNotExpandEnvironmentNames')
+            if ($v -is [array]) { $v = ($v | ForEach-Object { if ($_ -is [byte]) { '{0:X2}' -f $_ } else { $_ } }) -join ',' }
+            $out += "$rel\$n [$($k.GetValueKind($n))] = $v"
+        }
+    }
+    return $out
+}
+
+function Reset-TestStats { $script:WO.Stats = @{ Applied = 0; Skipped = 0; Simulated = 0; Failed = 0; Refused = 0 } }
+
+try {
+    $null = New-Item -ItemType Directory -Path $sbDir
+    $null = New-Item -Path $sbKey -Force
+    $null = New-Item -Path "$sbKey\Vide" -Force
+    $null = New-ItemProperty -LiteralPath $sbKey -Name 'Dw' -PropertyType DWord -Value 1
+    $null = New-ItemProperty -LiteralPath $sbKey -Name 'Str' -PropertyType String -Value 'à garder'
+    $null = New-ItemProperty -LiteralPath $sbKey -Name 'Exp' -PropertyType ExpandString -Value '%SystemRoot%\x'
+    $null = New-ItemProperty -LiteralPath $sbKey -Name 'Bin' -PropertyType Binary -Value ([byte[]](1, 2, 3))
+    $null = New-ItemProperty -LiteralPath $sbKey -Name 'Multi' -PropertyType MultiString -Value ([string[]]('a', 'b'))
+    $original = @(Get-TestRegSnapshot $sbKey)
+
+    # Réglages construits comme le catalogue (passage par JSON) : formes « values », simple et « remove ».
+    # PowerShell 5.1 : ConvertFrom-Json renvoie le tableau d'un bloc, d'où le ForEach-Object qui le déplie.
+    $tweaks = @((@(
+        @{ id = 'TEST-01'; title = 'valeurs existantes et nouvelle'; risk = 'vert'; actions = @(
+            @{ type = 'registry'; path = $sbKey; kind = 'DWord'; values = @(
+                @{ name = 'Dw'; value = 0 },
+                @{ name = 'Nouveau'; value = 5 },
+                @{ name = 'Exp'; kind = 'ExpandString'; value = '%TEMP%\y' },
+                @{ name = 'Bin'; kind = 'Binary'; value = [Convert]::ToBase64String([byte[]](9, 9)) },
+                @{ name = 'Multi'; kind = 'MultiString'; value = @('c') }
+            ) }
+        ) },
+        @{ id = 'TEST-02'; title = 'clé à créer et valeur à supprimer'; risk = 'vert'; actions = @(
+            @{ type = 'registry'; path = "$sbKey\Sous\Profond"; name = 'Val'; kind = 'String'; value = 'x' },
+            @{ type = 'registry'; path = $sbKey; name = 'Str'; op = 'remove' }
+        ) }
+    ) | ConvertTo-Json -Depth 8 | ConvertFrom-Json) | ForEach-Object { $_ })
+
+    $script:WO.DryRun = $false
+    $script:WO.NoDefaultUser = $true
+    $script:WO.BackupDir = $sbDir
+    $script:WO.LogFile = Join-Path $sbDir 'journal.log'
+    $script:WOVT = $false
+
+    Test-Case 'Appliquer écrit les valeurs voulues et enregistre l''état d''origine' {
+        Reset-TestStats
+        Invoke-WOTweaks $tweaks 6>$null
+        Assert-True ($script:WO.Stats.Applied -eq 7 -and $script:WO.Stats.Failed -eq 0) "appliqués : $($script:WO.Stats.Applied) (7 attendus), échecs : $($script:WO.Stats.Failed)"
+        $k = Get-Item -LiteralPath $sbKey
+        Assert-True ($k.GetValue('Dw') -eq 0 -and $k.GetValue('Nouveau') -eq 5) 'DWord mal écrit'
+        Assert-True ($k.GetValueKind('Exp') -eq 'ExpandString' -and $k.GetValue('Exp', $null, 'DoNotExpandEnvironmentNames') -eq '%TEMP%\y') 'ExpandString mal écrit'
+        Assert-True ((@($k.GetValue('Bin')) -join ',') -eq '9,9' -and (@($k.GetValue('Multi')) -join ',') -eq 'c') 'Binary ou MultiString mal écrit'
+        Assert-True (-not ($k.GetValueNames() -contains 'Str')) 'Str non supprimé'
+        Assert-True ((Get-ItemProperty -LiteralPath "$sbKey\Sous\Profond").Val -eq 'x') 'clé Sous\Profond non créée'
+        $k.Close()
+        Assert-True (@(Read-WOJson (Join-Path $sbDir 'state.json')).Count -eq 7) 'state.json ne contient pas les 7 états d''origine'
+    }
+
+    Test-Case 'Une fois appliqués, les réglages sont vus « en place » et rien n''est réécrit' {
+        $st = @($tweaks | ForEach-Object { (Get-WOTweakStatus $_).State })
+        Assert-True (($st -join ',') -eq 'done,done') "états : $($st -join ', ')"
+        $copy = Join-Path $sbDir 'state-1.json'
+        Copy-Item -LiteralPath (Join-Path $sbDir 'state.json') -Destination $copy
+        Reset-TestStats
+        $script:WO.BackupDir = Join-Path $sbDir 'second'
+        $null = New-Item -ItemType Directory -Path $script:WO.BackupDir
+        Invoke-WOTweaks $tweaks 6>$null
+        $script:WO.BackupDir = $sbDir
+        Assert-True ($script:WO.Stats.Applied -eq 0 -and $script:WO.Stats.Skipped -eq 7) "deuxième passage : $($script:WO.Stats.Applied) appliqué(s), $($script:WO.Stats.Skipped) déjà en place"
+        Assert-True (-not (Test-Path (Join-Path $sbDir 'second\state.json'))) 'un state.json vide a été écrit'
+    }
+
+    Test-Case 'L''annulation remet exactement l''état d''origine (types, valeurs, clés créées)' {
+        Reset-TestStats
+        Invoke-WORollback $sbDir 6>$null
+        Assert-True ($script:WO.Stats.Applied -eq 7 -and $script:WO.Stats.Failed -eq 0) "restaurés : $($script:WO.Stats.Applied) (7 attendus), échecs : $($script:WO.Stats.Failed)"
+        $after = @(Get-TestRegSnapshot $sbKey)
+        $diff = @(Compare-Object $original $after | ForEach-Object { '{0} {1}' -f $(if ($_.SideIndicator -eq '<=') { 'manque :' } else { 'en trop :' }), $_.InputObject })
+        Assert-Empty $diff 'différences avec l''état d''origine :'
+    }
+
+    Test-Case 'Le simulateur ne modifie rien' {
+        $script:WO.DryRun = $true
+        Reset-TestStats
+        Invoke-WOTweaks $tweaks 6>$null
+        $script:WO.DryRun = $false
+        Assert-True ($script:WO.Stats.Simulated -eq 7 -and $script:WO.Stats.Applied -eq 0) "simulés : $($script:WO.Stats.Simulated), appliqués : $($script:WO.Stats.Applied)"
+        Assert-Empty @(Compare-Object $original @(Get-TestRegSnapshot $sbKey) | ForEach-Object InputObject) 'la simulation a modifié :'
+    }
+}
+finally {
+    $script:WO.DryRun = $saved.DryRun; $script:WO.NoDefaultUser = $saved.NoDefaultUser
+    $script:WO.BackupDir = $saved.BackupDir; $script:WO.LogFile = $saved.LogFile
+    $script:WOVT = $saved.VT; $script:WO.Stats = $saved.Stats
+    Remove-Item -LiteralPath $sbKey -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $sbDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 # ---------------------------------------------------------------- Confidentialité
 

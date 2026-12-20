@@ -88,12 +88,10 @@ if (-not $isAdmin -and -not $readOnly) {
 
 # ---------------------------------------------------------------- Chargement
 
-. (Join-Path $root 'core\Common.ps1')
-. (Join-Path $root 'core\Style.ps1')
-. (Join-Path $root 'core\Detect.ps1')
-. (Join-Path $root 'core\Engine.ps1')
-. (Join-Path $root 'core\Custom.ps1')
-. (Join-Path $root 'core\Menu.ps1')
+# Ordre de chargement (Test.ps1 garde la même liste ; un test vérifie qu'aucun fichier de core\ n'est oublié).
+foreach ($c in 'Common', 'Style', 'Detect', 'Engine', 'Custom', 'Reports', 'Maintenance', 'Layout', 'Menu', 'Screens') {
+    . (Join-Path $root "core\$c.ps1")
+}
 
 $script:WO.Root = $root
 $script:WO.Yes = [bool]$Yes
