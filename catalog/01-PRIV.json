@@ -103,6 +103,82 @@
         { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "kind": "DWord",
           "values": [ { "name": "AllowDeviceNameInTelemetry", "value": 0 }, { "name": "LimitDiagnosticLogCollection", "value": 1 }, { "name": "LimitDumpCollection", "value": 1 } ] }
       ]
+    },
+    {
+      "id": "PRIV-16", "title": "Presse-papiers non synchronisé entre appareils", "risk": "vert", "reversible": "oui",
+      "note": "l'historique local (Win+V) reste disponible",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "name": "AllowCrossDeviceClipboard", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-17", "title": "Écran de verrouillage sans Windows à la une ni anecdotes", "risk": "vert", "reversible": "oui",
+      "note": "si l'écran de verrouillage était sur « Windows à la une », Windows passe sur une image",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "kind": "DWord",
+          "values": [ { "name": "RotatingLockScreenEnabled", "value": 0 }, { "name": "RotatingLockScreenOverlayEnabled", "value": 0 }, { "name": "SubscribedContent-338387Enabled", "value": 0 } ] }
+      ]
+    },
+    {
+      "id": "PRIV-18", "title": "Recherche sans contenu cloud ni historique", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "name": "AllowCloudSearch", "kind": "DWord", "value": 0 },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings", "kind": "DWord",
+          "values": [ { "name": "IsMSACloudSearchEnabled", "value": 0 }, { "name": "IsAADCloudSearchEnabled", "value": 0 }, { "name": "IsDeviceSearchHistoryEnabled", "value": 0 } ] }
+      ]
+    },
+    {
+      "id": "PRIV-19", "title": "Notifications du compte Microsoft dans Démarrer coupées", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_AccountNotifications", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-20", "title": "Pubs de synchronisation (OneDrive, Microsoft 365) dans l'Explorateur coupées", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowSyncProviderNotifications", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-21", "title": "Suggestions de Windows après les mises à jour et dans Paramètres coupées", "risk": "vert", "reversible": "oui",
+      "note": "complète IA-09 et IA-11 : écran de bienvenue après mise à jour, suggestions de Paramètres, notifications « suggérées »",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "kind": "DWord",
+          "values": [ { "name": "SubscribedContent-310093Enabled", "value": 0 }, { "name": "SubscribedContent-338393Enabled", "value": 0 } ] },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.Suggested", "name": "Enabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-22", "title": "Accès des applis aux données personnelles refusé par défaut", "risk": "orange", "reversible": "oui",
+      "note": "diagnostics des autres applis, contacts, calendrier, e-mails, appels et messages ; à rouvrir dans Paramètres > Confidentialité si une appli en a besoin",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\appDiagnostics", "name": "Value", "kind": "String", "value": "Deny" },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\contacts", "name": "Value", "kind": "String", "value": "Deny" },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\appointments", "name": "Value", "kind": "String", "value": "Deny" },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\email", "name": "Value", "kind": "String", "value": "Deny" },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\phoneCallHistory", "name": "Value", "kind": "String", "value": "Deny" },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\chat", "name": "Value", "kind": "String", "value": "Deny" }
+      ]
+    },
+    {
+      "id": "PRIV-23", "title": "Liaison avec le téléphone et reprise entre appareils coupées", "risk": "vert", "reversible": "oui",
+      "note": "Mobile connecté (Phone Link) ne se relie plus à ce PC",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "name": "EnableMmx", "kind": "DWord", "value": 0 },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\CrossDeviceResume\\Configuration", "name": "IsResumeAllowed", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-24", "title": "Localiser mon appareil coupé (PC fixe)", "risk": "vert", "reversible": "oui", "when": [ "desktop" ],
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\FindMyDevice", "name": "AllowFindMyDevice", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-25", "title": "Astuces en ligne dans Paramètres coupées", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "name": "AllowOnlineTips", "kind": "DWord", "value": 0 }
+      ]
     }
   ]
 }

@@ -298,7 +298,17 @@ function Start-WOMenu {
             '1' { Start-WOProfileScreen $catalog 'Prudent' }
             '2' { Start-WOProfileScreen $catalog 'Complet' }
             '3' { Start-WOBrowser $catalog $profiles }
-            '4' { Write-WOTitle 'Rapport' ('lecture seule · ' + (Get-Date -Format 'dd/MM/yyyy HH:mm')); Start-WOReport -Screen; $script:WOGuardDirty = $true; Wait-WOKey }
+            '4' {
+                Write-WOTitle 'Rapport' ('lecture seule · ' + (Get-Date -Format 'dd/MM/yyyy HH:mm'))
+                $script:WOLastReportHtml = $null
+                Start-WOReport -Screen
+                $script:WOGuardDirty = $true
+                if ($script:WOLastReportHtml) {
+                    Write-WOActions @('H', 'ouvrir le rapport HTML', 'R', 'retour')
+                    if ((Read-WOKey '' @('H', 'R', 'ENTER')) -eq 'H') { Start-Process $script:WOLastReportHtml }
+                }
+                else { Wait-WOKey }
+            }
             '5' { Start-WOAppsScreen }
             '6' { Start-WORollbackScreen }
             '7' { Start-WOBackupsScreen }

@@ -467,3 +467,151 @@ $script:WOCustom['CleanShaderCache'] = @{
         }
     }
 }
+
+$script:WOCustom['CleanPaths'] = @{
+    # Nettoyage générique décrit dans le catalogue : label, paths (variables d'environnement admises), days.
+    # Seuls les fichiers plus vieux que « days » sont supprimés ; les dossiers vidés aussi, jamais les racines.
+    Paths     = { param($a) @($a.paths | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) }) }
+    Describe  = { param($a) "$($a.label) de plus de $($a.days) jours ($(Format-WOSize (Get-WOFolderSize (& $script:WOCustom['CleanPaths'].Paths $a) ([int]$a.days))))" }
+    Get       = { param($a) return @{ size = (Get-WOFolderSize (& $script:WOCustom['CleanPaths'].Paths $a) ([int]$a.days)) } }
+    IsDesired = { param($a, $s) return ($s.size -lt 1MB) }
+    Apply     = {
+        param($a)
+        $limit = (Get-Date).AddDays(-[int]$a.days)
+        foreach ($p in (& $script:WOCustom['CleanPaths'].Paths $a)) {
+            if (-not (Test-Path -LiteralPath $p)) { continue }
+            if (Test-Path -LiteralPath $p -PathType Leaf) {
+                if ((Get-Item -LiteralPath $p -Force).LastWriteTime -lt $limit) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+                continue
+            }
+            Get-ChildItem -LiteralPath $p -Recurse -File -Force -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -lt $limit } | Remove-Item -Force -ErrorAction SilentlyContinue
+            Get-ChildItem -LiteralPath $p -Recurse -Directory -Force -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending |
+                Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue) } | Remove-Item -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+$script:WOCustom['CleanDeliveryOptimization'] = @{
+    Folder    = { Join-Path $env:SystemRoot 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache' }
+    Describe  = { param($a) "cache de l'optimisation de la distribution ($(Format-WOSize (Get-WOFolderSize @(& $script:WOCustom['CleanDeliveryOptimization'].Folder))))" }
+    Get       = {
+        param($a)
+        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        return @{ size = (Get-WOFolderSize @(& $script:WOCustom['CleanDeliveryOptimization'].Folder)) }
+    }
+    IsDesired = { param($a, $s) return ($s.size -lt 5MB) }
+    Apply     = { param($a) Delete-DeliveryOptimizationCache -Force -ErrorAction Stop }
+}
+
+$script:WOCustom['CleanWindowsOld'] = @{
+    # Passe par le Nettoyage de disque de Windows (gestionnaire « Previous Installations ») : il sait retirer
+    # les droits et les liens de Windows.old proprement, sans takeown à la main.
+    Folder    = { Join-Path $env:SystemDrive 'Windows.old' }
+    Describe  = { param($a) 'ancienne installation de Windows (Windows.old) supprimée' }
+    Get       = { param($a) return @{ exists = (Test-Path -LiteralPath (& $script:WOCustom['CleanWindowsOld'].Folder)) } }
+    IsDesired = { param($a, $s) return (-not $s.exists) }
+    Apply     = {
+        param($a)
+        $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\Previous Installations'
+        if (-not (Test-Path -LiteralPath $key)) { throw 'gestionnaire « Previous Installations » du Nettoyage de disque introuvable' }
+        Set-WORegValue $key 'StateFlags0777' 'DWord' 2
+        try {
+            Write-WOLog '  Nettoyage de disque en cours, cela peut prendre plusieurs minutes...' INFO
+            $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\cleanmgr.exe') -ArgumentList '/sagerun:777' -Wait -PassThru -WindowStyle Hidden
+        }
+        finally { Remove-WORegValue $key 'StateFlags0777' }
+        if (Test-Path -LiteralPath (& $script:WOCustom['CleanWindowsOld'].Folder)) { throw "Windows.old est toujours là (cleanmgr, code $($p.ExitCode))" }
+    }
+}
+
+function Get-WOOldDrivers {
+    # Pilotes tiers du magasin de pilotes en plusieurs versions : toutes sauf la plus récente.
+    # Regroupés par fichier .inf d'origine, fournisseur et classe.
+    $all = @(Get-WindowsDriver -Online -ErrorAction Stop)
+    $old = @()
+    foreach ($g in ($all | Group-Object { '{0}|{1}|{2}' -f (Split-Path $_.OriginalFileName -Leaf), $_.ProviderName, $_.ClassName })) {
+        if ($g.Count -lt 2) { continue }
+        $sorted = @($g.Group | Sort-Object @{ Expression = { try { [version]$_.Version } catch { [version]'0.0' } } }, @{ Expression = { $_.Date } } -Descending)
+        foreach ($d in $sorted[1..($sorted.Count - 1)]) {
+            $old += [pscustomobject]@{ inf = $d.Driver; name = (Split-Path $d.OriginalFileName -Leaf); provider = $d.ProviderName; version = $d.Version }
+        }
+    }
+    return $old
+}
+
+$script:WOCustom['CleanOldDrivers'] = @{
+    Describe  = { param($a) 'anciennes versions de pilotes (la plus récente de chaque pilote est gardée)' }
+    Get       = {
+        param($a)
+        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        return @{ old = @(Get-WOOldDrivers) }
+    }
+    IsDesired = { param($a, $s) return (@($s.old).Count -eq 0) }
+    Apply     = {
+        param($a)
+        $removed = 0; $kept = 0
+        foreach ($d in @(Get-WOOldDrivers)) {
+            # Sans /force : Windows refuse de retirer un pilote encore utilisé par un périphérique.
+            $null = & pnputil.exe /delete-driver $d.inf 2>&1
+            if ($LASTEXITCODE -eq 0) { $removed++; Write-WOLog "  retiré : $($d.name) $($d.version) ($($d.provider), $($d.inf))" INFO }
+            else { $kept++; Write-WOLog "  gardé par Windows (encore utilisé) : $($d.name) $($d.version) ($($d.inf))" SKIP }
+        }
+        Write-WOLog "  $removed ancienne(s) version(s) retirée(s), $kept gardée(s) par Windows" INFO
+    }
+}
+
+# ================================================================ Stockage
+
+$script:WOCustom['ReservedStorageOff'] = @{
+    Describe  = { param($a) 'stockage réservé de Windows désactivé (environ 7 Go libérés)' }
+    Get       = {
+        param($a)
+        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        return @{ state = [string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState }
+    }
+    IsDesired = { param($a, $s) return ($s.state -eq 'Disabled') }
+    Apply     = {
+        param($a)
+        # Refusé par Windows tant qu'une mise à jour est en cours d'installation : réessayer après le redémarrage.
+        $null = Set-WindowsReservedStorageState -State Disabled -ErrorAction Stop
+    }
+    Restore   = { param($a, $s) if ($s.state -eq 'Enabled') { $null = Set-WindowsReservedStorageState -State Enabled -ErrorAction Stop } }
+}
+
+# ================================================================ Sécurité
+
+$script:WOCustom['OptionalFeatureOff'] = @{
+    # Fonctionnalités facultatives de Windows (catalogue : features). Absente de cette version de Windows = rien à faire.
+    # Désactivées sans retirer leurs fichiers, pour pouvoir les remettre à l'annulation.
+    Describe  = { param($a) "fonctionnalité Windows désactivée : $(@($a.features) -join ', ')" }
+    Get       = {
+        param($a)
+        if (-not $script:WOSys.IsAdmin) { throw 'droits administrateur requis' }
+        $state = @{}
+        foreach ($f in @($a.features)) {
+            $x = $null
+            try { $x = Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction Stop } catch { }
+            $state[$f] = if ($x) { [string]$x.State } else { 'Absent' }
+        }
+        return $state
+    }
+    IsDesired = {
+        param($a, $s)
+        foreach ($f in @($a.features)) { if ($s.$f -in 'Enabled', 'EnablePending') { return $false } }
+        return $true
+    }
+    Apply     = {
+        param($a)
+        foreach ($f in @($a.features)) {
+            $x = Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction SilentlyContinue
+            if ($x -and [string]$x.State -in 'Enabled', 'EnablePending') { $null = Disable-WindowsOptionalFeature -Online -FeatureName $f -NoRestart -ErrorAction Stop }
+        }
+    }
+    Restore   = {
+        param($a, $s)
+        foreach ($f in @($a.features)) {
+            if ($s.$f -in 'Enabled', 'EnablePending') { $null = Enable-WindowsOptionalFeature -Online -FeatureName $f -All -NoRestart -ErrorAction Stop }
+        }
+    }
+}

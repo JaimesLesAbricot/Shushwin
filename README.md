@@ -96,7 +96,7 @@ L'accueil résume le PC, l'état des exigences FACEIT (en vert ou en rouge), la 
 | `2` | **Profil Complet** | Verts et orange validés, pensé pour un PC de jeu et de dev. |
 | `3` | **Choix libre** | Tous les réglages par module. On coche `1,3` ou `2-5`, `T` pour tout ce qui reste. |
 | `V` | **Vérifier** | En place, **défaits** par Windows, pas encore appliqués. `D` réapplique les défaits. |
-| `4` | **Rapport** | Garde-fous, pilotes, BIOS, stabilité sur 30 jours, SSD, réseau, conseils CS2. |
+| `4` | **Rapport** | Garde-fous, sécurité, pilotes, BIOS, stabilité sur 30 jours, SSD et gros dossiers, démarrage, réseau, conseils CS2. `H` l'ouvre en HTML. |
 | `5` | **Applications** | Installation de logiciels avec winget. |
 | `6` | **Annuler** | Revenir sur une application précédente, avec date et réglages concernés. |
 | `7` | **Sauvegardes** | Inventaire par type, purge des vieux journaux, ouverture du dossier. |
@@ -111,23 +111,23 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 
 ## 🧩 Ce qui est optimisé
 
-100 réglages répartis en 13 modules. 🟢 **vert** : sans risque connu · 🟠 **orange** : contrepartie à connaître, expliquée dans le bilan.
+138 réglages répartis en 13 modules. 🟢 **vert** : sans risque connu · 🟠 **orange** : contrepartie à connaître, expliquée dans le bilan.
 
 | Module | Contenu | 🟢 | 🟠 |
 |---|---|:---:|:---:|
-| `PRIV` | Vie privée et télémétrie | 12 | 3 |
-| `IA` | IA, pubs et suggestions (Copilot, Recall, Widgets…) | 11 | 1 |
+| `PRIV` | Vie privée et télémétrie (presse-papiers, recherche, écran de verrouillage, accès des applis…) | 21 | 4 |
+| `IA` | IA, pubs et suggestions (Copilot, Recall, Widgets, Bloc-notes…) | 12 | 1 |
 | `APP` | Applis préinstallées, Xbox, Edge et OneDrive (Gaming Services et Minecraft gardés) | 4 | 3 |
 | `SVC` | Services et tâches planifiées | 10 | 1 |
-| `WU` | Windows Update | 4 | 2 |
+| `WU` | Windows Update (heures d'activité, prévenir avant redémarrage…) | 6 | 2 |
 | `PERF` | Performance et jeu | 16 | 2 |
-| `UI` | Interface et Explorateur | 12 | – |
-| `NET` | Réseau (économie d'énergie, DNS chiffré) | 4 | – |
-| `CLEAN` | Nettoyage disque | 3 | 1 |
+| `UI` | Interface et Explorateur (menu clic droit complet, raccourcis d'accessibilité…) | 17 | – |
+| `NET` | Réseau (économie d'énergie, DNS chiffré, WPAD) | 4 | 1 |
+| `CLEAN` | Nettoyage disque (vidages mémoire, journaux, Windows.old, anciens pilotes, stockage réservé) | 7 | 4 |
 | `DRV` | Pilotes et BIOS (rapports) | 4 | – |
-| `TIER` | Logiciels tiers | 3 | – |
+| `TIER` | Logiciels tiers et rapport démarrage | 4 | – |
 | `TEL` | Télémétrie de Firefox, Office et VS Code | 3 | – |
-| `SEC` | Sécurité | 1 | – |
+| `SEC` | Sécurité (SMBv1, LLMNR, NetBIOS, AutoRun, Bureau à distance, macros Office…) | 10 | 2 |
 
 > [!IMPORTANT]
 > **Jamais touché** : VBS, HVCI, hyperviseur, Secure Boot, TPM, DEP, service FACEIT, Windows Update, BITS, Microsoft Store et Defender (aucune exclusion).
@@ -151,7 +151,7 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 ## 🧪 Tests
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Test.ps1         # tests rapides, quelques secondes, rien n'est modifié
+powershell -ExecutionPolicy Bypass -File .\Test.ps1         # tests rapides, sur des éléments jetables supprimés ensuite (en admin : tout est testé)
 powershell -ExecutionPolicy Bypass -File .\Test.ps1 -Full   # + simulation complète du profil Complet
 ```
 
@@ -162,6 +162,9 @@ powershell -ExecutionPolicy Bypass -File .\Test.ps1 -Full   # + simulation compl
 | Profils | Réglages existants, Prudent inclus dans Complet et **100 % vert** |
 | Garde-fous | Aucune action ne vise un élément protégé ; VBS, Secure Boot, FACEIT, Defender bien refusés |
 | Purge | Plan correct, dossiers d'application jamais touchés, rien hors de `backups\` |
+| Appliquer puis annuler | Moteur réel sur une clé jetable de `HKCU` : application, deuxième passage, annulation identique à l'origine |
+| Services et tâches | Tâche jetable désactivée puis réactivée ; faux service (en admin) changé puis remis, absents vus « en place » |
+| Nettoyage et HTML | Nettoyage par âge dans un dossier jetable ; rapport HTML complet et échappé |
 | Confidentialité | Aucune adresse e-mail personnelle dans les fichiers ni dans l'historique git |
 
 Le code de sortie vaut le nombre de tests en échec : à lancer avant chaque commit.

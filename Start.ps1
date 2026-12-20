@@ -231,9 +231,11 @@ function Start-WOReport {
     $plan = @(
         @{ Title = 'Machine'; Reports = @('ReportMachine') },
         @{ Title = 'FACEIT et garde-fous'; Reports = @('__guard') },
+        @{ Title = 'Sécurité'; Reports = @('ReportSecurity') },
         @{ Title = 'Pilotes et BIOS'; Reports = @('ReportDrivers', 'ReportNvidiaLeftovers', 'ReportBios', 'ReportHags') },
         @{ Title = 'Stabilité · 30 derniers jours'; Reports = @('ReportStability') },
-        @{ Title = 'Stockage'; Reports = @('ReportSsd') },
+        @{ Title = 'Stockage'; Reports = @('ReportSsd', 'ReportLargeFolders') },
+        @{ Title = 'Démarrage'; Reports = @('ReportStartup') },
         @{ Title = 'Réseau'; Reports = @('ReportNetwork', 'ReportVirtualAdapters') },
         @{ Title = 'Jeu'; Reports = @('ReportCs2Advice') }
     )
@@ -285,6 +287,14 @@ function Start-WOReport {
     else { Write-Host ('  ' + (Ink '✓ ' 'ok!') + (Ink 'Rien à signaler : tout est en ordre.' 'ok')) }
     Write-Host ''
     Write-Host ('  ' + (Ink 'Journal  ' 'faint') + (Ink $script:WO.LogFile 'dim'))
+    # Copie HTML du rapport, à ouvrir dans le navigateur ou à garder (fichier local, rien n'est envoyé).
+    $html = Join-Path (Split-Path $script:WO.LogFile -Parent) 'rapport.html'
+    try {
+        Export-WOReportHtml $sections $alerts $html
+        Write-Host ('  ' + (Ink 'HTML     ' 'faint') + (Ink $html 'dim'))
+        $script:WOLastReportHtml = $html
+    }
+    catch { Write-WOLog "Rapport HTML impossible : $($_.Exception.Message)" WARN }
 }
 
 function Start-WOCheck {

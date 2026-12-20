@@ -1,18 +1,19 @@
-﻿{
+{
   "name": "Prudent",
   "description": "Réglages verts uniquement : sans effet de bord connu, utilisable sur n'importe quel PC.",
   "tweaks": [
-    "PRIV-01", "PRIV-02", "PRIV-03", "PRIV-04", "PRIV-05", "PRIV-06", "PRIV-07", "PRIV-08", "PRIV-11", "PRIV-12", "PRIV-14", "PRIV-15",
-    "IA-01", "IA-02", "IA-03", "IA-04", "IA-06", "IA-08", "IA-09", "IA-10", "IA-11", "IA-12",
+    "PRIV-01", "PRIV-02", "PRIV-03", "PRIV-04", "PRIV-05", "PRIV-06", "PRIV-07", "PRIV-08", "PRIV-11", "PRIV-12", "PRIV-14", "PRIV-15", "PRIV-16", "PRIV-17", "PRIV-18", "PRIV-19", "PRIV-20", "PRIV-21", "PRIV-23", "PRIV-24", "PRIV-25",
+    "IA-01", "IA-02", "IA-03", "IA-04", "IA-06", "IA-08", "IA-09", "IA-10", "IA-11", "IA-12", "IA-13",
     "APP-01", "APP-04", "APP-07",
     "SVC-01", "SVC-02", "SVC-03", "SVC-04", "SVC-05", "SVC-06",
-    "WU-03", "WU-04", "WU-05",
+    "WU-03", "WU-04", "WU-05", "WU-08",
     "PERF-01", "PERF-02", "PERF-03", "PERF-05", "PERF-08", "PERF-09", "PERF-10", "PERF-13", "PERF-14", "PERF-15", "PERF-16", "PERF-17", "PERF-18",
     "UI-01", "UI-11", "UI-12",
     "NET-01",
-    "CLEAN-01",
+    "CLEAN-01", "CLEAN-11",
     "DRV-01", "DRV-02", "DRV-03", "DRV-04",
     "TEL-01", "TEL-02", "TEL-03",
-    "SEC-01"
+    "TIER-04",
+    "SEC-01", "SEC-02", "SEC-03", "SEC-06", "SEC-07", "SEC-08", "SEC-09", "SEC-11", "SEC-12"
   ]
 }

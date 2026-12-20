@@ -18,6 +18,13 @@
     {
       "id": "NET-04", "title": "Cartes réseau virtuelles", "risk": "vert", "reversible": "oui",
       "actions": [ { "type": "report", "name": "ReportVirtualAdapters" } ]
+    },
+    {
+      "id": "NET-05", "title": "Détection automatique de proxy (WPAD) coupée", "risk": "orange", "reversible": "oui",
+      "note": "un réseau d'entreprise peut en dépendre ; inutile chez soi, et vecteur d'attaque connu",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\WinHttp", "name": "DisableWpad", "kind": "DWord", "value": 1 }
+      ]
     }
   ]
 }

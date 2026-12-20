@@ -38,6 +38,20 @@
     {
       "id": "WU-06", "title": "Pas de mise à jour d'autres produits Microsoft", "risk": "vert", "reversible": "oui",
       "actions": [ { "type": "script", "name": "MicrosoftUpdateOff" } ]
+    },
+    {
+      "id": "WU-07", "title": "Heures d'activité de 10 h à 3 h (pas de redémarrage de mise à jour pendant)", "risk": "vert", "reversible": "oui",
+      "note": "17 heures sur les 18 permises ; les mises à jour s'installent la nuit",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "kind": "DWord",
+          "values": [ { "name": "SmartActiveHoursState", "value": 0 }, { "name": "ActiveHoursStart", "value": 10 }, { "name": "ActiveHoursEnd", "value": 3 } ] }
+      ]
+    },
+    {
+      "id": "WU-08", "title": "Prévenir avant un redémarrage de mise à jour", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "name": "RestartNotificationsAllowed2", "kind": "DWord", "value": 1 }
+      ]
     }
   ]
 }

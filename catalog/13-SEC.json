@@ -8,6 +8,85 @@
       "actions": [
         { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager", "name": "DisableWpbtExecution", "kind": "DWord", "value": 1 }
       ]
+    },
+    {
+      "id": "SEC-02", "title": "SMBv1 retiré (ancien partage réseau, vecteur de WannaCry)", "risk": "vert", "reversible": "oui", "reboot": true,
+      "note": "seuls de très vieux NAS ou imprimantes réseau en ont besoin ; SMB 2 et 3 restent actifs",
+      "actions": [
+        { "type": "script", "name": "OptionalFeatureOff", "features": [ "SMB1Protocol" ] },
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters", "name": "SMB1", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "SEC-03", "title": "Signature SMB exigée (client et serveur)", "risk": "vert", "reversible": "oui",
+      "note": "déjà la règle par défaut depuis Windows 11 24H2 : posée explicitement pour qu'elle ne soit pas défaite",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanWorkstation\\Parameters", "name": "RequireSecuritySignature", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters", "name": "RequireSecuritySignature", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "SEC-04", "title": "LLMNR coupé (résolution de noms par diffusion)", "risk": "orange", "reversible": "oui",
+      "note": "vecteur classique de vol d'identifiants sur un réseau local ; mDNS (Chromecast, AirPrint) reste actif",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient", "name": "EnableMulticast", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "SEC-05", "title": "NetBIOS : plus de diffusion de noms sur le réseau local", "risk": "orange", "reversible": "oui", "reboot": true,
+      "note": "mode P-node : un très vieux PC ou NAS ne se trouve plus par son nom NetBIOS (l'adresse IP marche toujours)",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NetBT\\Parameters", "name": "NodeType", "kind": "DWord", "value": 2 }
+      ]
+    },
+    {
+      "id": "SEC-06", "title": "PowerShell 2.0 désactivé", "risk": "vert", "reversible": "oui", "reboot": true,
+      "note": "ancien moteur qui contourne les protections de PowerShell 5 ; absent des versions récentes de Windows (rien à faire alors)",
+      "actions": [
+        { "type": "script", "name": "OptionalFeatureOff", "features": [ "MicrosoftWindowsPowerShellV2Root", "MicrosoftWindowsPowerShellV2" ] }
+      ]
+    },
+    {
+      "id": "SEC-07", "title": "WDigest : mots de passe jamais gardés en clair en mémoire", "risk": "vert", "reversible": "oui",
+      "note": "déjà le comportement par défaut : posé explicitement",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest", "name": "UseLogonCredential", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "SEC-08", "title": "Exécution et lecture automatiques coupées (clés USB, disques)", "risk": "vert", "reversible": "oui",
+      "note": "un support branché n'ouvre ni ne lance plus rien tout seul : on l'ouvre dans l'Explorateur",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "kind": "DWord",
+          "values": [ { "name": "NoDriveTypeAutoRun", "value": 255 }, { "name": "NoAutorun", "value": 1 } ] },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\AutoplayHandlers", "name": "DisableAutoplay", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "SEC-09", "title": "Assistance à distance refusée", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Remote Assistance", "name": "fAllowToGetHelp", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "SEC-10", "title": "Bureau à distance fermé", "risk": "vert", "reversible": "oui",
+      "note": "à rouvrir (Paramètres > Système > Bureau à distance) si tu prends la main sur ce PC depuis un autre",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server", "name": "fDenyTSConnections", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "SEC-11", "title": "Office : macros des fichiers venus d'Internet bloquées", "risk": "vert", "reversible": "oui", "when": [ "officeInstalled" ],
+      "note": "Word, Excel et PowerPoint ; première porte d'entrée des logiciels malveillants par e-mail",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\Word\\Security", "name": "blockcontentexecutionfrominternet", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\Excel\\Security", "name": "blockcontentexecutionfrominternet", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\Office\\16.0\\PowerPoint\\Security", "name": "blockcontentexecutionfrominternet", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "SEC-12", "title": "Rapport sécurité (LSA, Credential Guard, pare-feu, UAC, Defender)", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportSecurity" } ]
     }
   ]
 }

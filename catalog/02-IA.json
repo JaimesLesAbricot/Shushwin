@@ -81,6 +81,12 @@
       "actions": [
         { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowCopilotButton", "kind": "DWord", "value": 0 }
       ]
+    },
+    {
+      "id": "IA-13", "title": "IA du Bloc-notes coupée (réécriture, résumé)", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\WindowsNotepad", "name": "DisableAIFeatures", "kind": "DWord", "value": 1 }
+      ]
     }
   ]
 }

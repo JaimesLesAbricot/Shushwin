@@ -17,6 +17,41 @@
     {
       "id": "CLEAN-04", "note": "nettoyage : les jeux recompilent leurs shaders au lancement suivant", "title": "Caches de shaders", "risk": "orange", "reversible": "non",
       "actions": [ { "type": "script", "name": "CleanShaderCache" } ]
+    },
+    {
+      "id": "CLEAN-05", "note": "nettoyage : les 30 derniers jours sont gardés pour le rapport de stabilité", "title": "Vidages mémoire et rapports d'erreurs anciens", "risk": "vert", "reversible": "non",
+      "actions": [
+        { "type": "script", "name": "CleanPaths", "label": "vidages mémoire et rapports d'erreurs", "days": 30,
+          "paths": [ "%SystemRoot%\\Minidump", "%SystemRoot%\\MEMORY.DMP", "%SystemRoot%\\LiveKernelReports", "%LOCALAPPDATA%\\CrashDumps", "%ProgramData%\\Microsoft\\Windows\\WER\\ReportArchive", "%ProgramData%\\Microsoft\\Windows\\WER\\ReportQueue", "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive" ] }
+      ]
+    },
+    {
+      "id": "CLEAN-06", "note": "nettoyage : revient à chaque passage", "title": "Journaux d'installation de Windows (CBS, DISM)", "risk": "vert", "reversible": "non",
+      "actions": [
+        { "type": "script", "name": "CleanPaths", "label": "journaux CBS et DISM", "days": 14,
+          "paths": [ "%SystemRoot%\\Logs\\CBS", "%SystemRoot%\\Logs\\DISM", "%SystemRoot%\\Logs\\MoSetup", "%SystemRoot%\\Logs\\WindowsUpdate" ] }
+      ]
+    },
+    {
+      "id": "CLEAN-07", "note": "nettoyage : revient à chaque passage", "title": "Cache de l'optimisation de la distribution", "risk": "vert", "reversible": "non",
+      "actions": [ { "type": "script", "name": "CleanDeliveryOptimization" } ]
+    },
+    {
+      "id": "CLEAN-08", "note": "nettoyage : on ne peut plus revenir à la version précédente de Windows", "title": "Ancienne installation de Windows (Windows.old)", "risk": "orange", "reversible": "non",
+      "actions": [ { "type": "script", "name": "CleanWindowsOld" } ]
+    },
+    {
+      "id": "CLEAN-09", "note": "nettoyage : la version la plus récente de chaque pilote est gardée, et Windows refuse de retirer un pilote en service", "title": "Anciennes versions de pilotes", "risk": "orange", "reversible": "non",
+      "actions": [ { "type": "script", "name": "CleanOldDrivers" } ]
+    },
+    {
+      "id": "CLEAN-10", "title": "Stockage réservé de Windows désactivé (environ 7 Go)", "risk": "orange", "reversible": "oui",
+      "note": "Windows Update doit alors trouver la place lui-même : garder au moins 20 Go libres sur C:",
+      "actions": [ { "type": "script", "name": "ReservedStorageOff" } ]
+    },
+    {
+      "id": "CLEAN-11", "title": "Rapport des dossiers les plus lourds de C:", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportLargeFolders" } ]
     }
   ]
 }

@@ -250,3 +250,209 @@ $script:WOCustom['ReportCs2Advice'] = @{
         Write-WOItem 'Options de lancement' '+fps_max seulement ; jamais -insecure (désactive VAC)' INFO
     }
 }
+
+$script:WOCustom['ReportSecurity'] = @{
+    # Constat seulement : rien n'est modifié (Credential Guard, LSA et pare-feu restent gérés par Windows).
+    Report = {
+        param($a)
+        $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -ErrorAction SilentlyContinue
+        if ($lsa.RunAsPPL -in 1, 2) { Write-WOItem 'LSA protégée' 'active (mots de passe en mémoire protégés)' OK }
+        else { Write-WOItem 'LSA protégée' 'non configurée (Windows 11 l''active souvent sans clé)' INFO }
+
+        $dg = $null
+        try { $dg = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop } catch { }
+        if ($dg) {
+            $run = @($dg.SecurityServicesRunning)
+            Write-WOItem 'Credential Guard' $(if ($run -contains 1) { 'actif' } else { 'inactif' }) $(if ($run -contains 1) { 'OK' } else { 'INFO' })
+        }
+        else { Write-WOItem 'Credential Guard' 'illisible' SKIP }
+
+        $fw = @(Get-NetFirewallProfile -ErrorAction SilentlyContinue)
+        if ($fw.Count) {
+            $off = @($fw | Where-Object { -not $_.Enabled } | ForEach-Object Name)
+            if ($off.Count) { Write-WOItem 'Pare-feu' "coupé sur : $($off -join ', ')" WARN 'à réactiver dans Sécurité Windows > Pare-feu' }
+            else { Write-WOItem 'Pare-feu' 'actif sur les 3 profils (domaine, privé, public)' OK }
+        }
+        else { Write-WOItem 'Pare-feu' 'illisible' SKIP }
+
+        $uac = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue
+        if ($uac.EnableLUA -eq 0) { Write-WOItem 'Contrôle de compte (UAC)' 'désactivé' WARN 'à réactiver : sans UAC tout programme a les droits admin' }
+        else { Write-WOItem 'Contrôle de compte (UAC)' 'actif' OK }
+
+        $smb1 = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\mrxsmb10' -ErrorAction SilentlyContinue
+        if ($smb1 -and $smb1.Start -ne 4) { Write-WOItem 'SMBv1' 'présent' WARN 'SEC-02 le retire' }
+        else { Write-WOItem 'SMBv1' 'absent' OK }
+
+        $rdp = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -ErrorAction SilentlyContinue).fDenyTSConnections
+        Write-WOItem 'Bureau à distance' $(if ($rdp -eq 0) { 'ouvert aux connexions' } else { 'fermé' }) $(if ($rdp -eq 0) { 'WARN' } else { 'OK' }) $(if ($rdp -eq 0) { 'SEC-10 le ferme si tu ne t''en sers pas' } else { '' })
+
+        $mp = $null
+        try { $mp = Get-MpComputerStatus -ErrorAction Stop } catch { }
+        if ($mp) {
+            $age = [int]((Get-Date) - $mp.AntivirusSignatureLastUpdated).TotalDays
+            $ok = $mp.RealTimeProtectionEnabled -and $age -le 3
+            Write-WOItem 'Defender' ('protection en temps réel {0} · signatures de {1} jour(s)' -f $(if ($mp.RealTimeProtectionEnabled) { 'active' } else { 'COUPÉE' }), $age) $(if ($ok) { 'OK' } else { 'WARN' })
+        }
+        else { Write-WOItem 'Defender' 'illisible' SKIP }
+        if ($script:WOSys.IsAdmin) {
+            $ex = @((Get-MpPreference -ErrorAction SilentlyContinue).ExclusionPath | Where-Object { $_ })
+            if ($ex.Count) { Write-WOItem 'Exclusions Defender' ($ex -join ' · ') WARN 'Sécurité Windows > Protection contre les virus > Gérer les paramètres > Exclusions' }
+            else { Write-WOItem 'Exclusions Defender' 'aucune' OK }
+        }
+        else { Write-WOItem 'Exclusions Defender' 'lisibles en admin' SKIP }
+    }
+}
+
+function Get-WOFastFolderSize {
+    # Taille d'un dossier par l'objet COM Scripting.FileSystemObject (bien plus rapide que Get-ChildItem) ;
+    # repli sur Get-WOFolderSize si un sous-dossier est refusé.
+    param([string]$Path)
+    if (-not $script:WOFso) { $script:WOFso = New-Object -ComObject Scripting.FileSystemObject }
+    try { return [int64]$script:WOFso.GetFolder($Path).Size } catch { return (Get-WOFolderSize @($Path)) }
+}
+
+$script:WOCustom['ReportLargeFolders'] = @{
+    Report = {
+        param($a)
+        $sys = $env:SystemDrive
+        $items = @()
+        $fixed = [ordered]@{
+            'Windows.old'                          = (Join-Path $sys 'Windows.old')
+            'Cache Windows Update'                 = (Join-Path $env:SystemRoot 'SoftwareDistribution\Download')
+            'Windows\Installer (ne pas toucher)'   = (Join-Path $env:SystemRoot 'Installer')
+            'Fichiers temporaires'                 = $env:TEMP
+            'Téléchargements'                      = (Join-Path $env:USERPROFILE 'Downloads')
+            'Caches d''installation (Package Cache)' = (Join-Path $env:ProgramData 'Package Cache')
+        }
+        foreach ($k in $fixed.Keys) {
+            if (Test-Path -LiteralPath $fixed[$k]) { $items += [pscustomobject]@{ Label = $k; Size = (Get-WOFastFolderSize $fixed[$k]); Path = $fixed[$k] } }
+        }
+        foreach ($d in @(Get-ChildItem -LiteralPath $env:LOCALAPPDATA -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'Temp' })) {
+            $items += [pscustomobject]@{ Label = "AppData\Local\$($d.Name)"; Size = (Get-WOFastFolderSize $d.FullName); Path = $d.FullName }
+        }
+        foreach ($f in 'pagefile.sys', 'hiberfil.sys', 'swapfile.sys') {
+            $p = Get-Item -LiteralPath (Join-Path $sys $f) -Force -ErrorAction SilentlyContinue
+            if ($p) { $items += [pscustomobject]@{ Label = "$f (géré par Windows)"; Size = [int64]$p.Length; Path = $p.FullName } }
+        }
+        $top = @($items | Where-Object { $_.Size -ge 500MB } | Sort-Object Size -Descending | Select-Object -First 10)
+        if (-not $top.Count) { Write-WOItem "Gros dossiers sur $sys" 'aucun au-delà de 500 Mo' OK; return }
+        Write-WOItem "Gros dossiers sur $sys" "$($top.Count) au-delà de 500 Mo (les plus lourds d'abord)" INFO
+        foreach ($i in $top) {
+            $adv = switch -Wildcard ($i.Label) { 'Windows.old' { 'CLEAN-08 la supprime' } 'Cache Windows Update' { 'CLEAN-02 le vide' } 'Fichiers temporaires' { 'CLEAN-01 les vide' } default { '' } }
+            Write-WOItem $i.Label (Format-WOSize $i.Size) INFO $adv -Sub
+        }
+    }
+}
+
+function Get-WOStartupTasks {
+    # Tâches planifiées hors Microsoft lancées à l'ouverture de session ou au démarrage (lecture COM, récursive).
+    $svc = New-Object -ComObject Schedule.Service
+    $svc.Connect()
+    $out = @()
+    $stack = New-Object System.Collections.Stack
+    $stack.Push($svc.GetFolder('\'))
+    while ($stack.Count) {
+        $f = $stack.Pop()
+        if ($f.Path -like '\Microsoft*') { continue }
+        try { foreach ($sub in @($f.GetFolders(0))) { $stack.Push($sub) } } catch { }
+        try { $tasks = @($f.GetTasks(1)) } catch { $tasks = @() }
+        foreach ($t in $tasks) {
+            if (-not $t.Enabled) { continue }
+            $types = @()
+            try { foreach ($tr in @($t.Definition.Triggers)) { $types += [int]$tr.Type } } catch { }
+            if ($types -contains 8 -or $types -contains 9) { $out += $t.Path }
+        }
+    }
+    return $out
+}
+
+$script:WOCustom['ReportStartup'] = @{
+    Report = {
+        param($a)
+        # Programmes : clés Run et dossiers Démarrage, en tenant compte de ce qui est désactivé dans le Gestionnaire des tâches.
+        $approved = @{}
+        foreach ($k in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder') {
+            $i = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
+            if (-not $i) { continue }
+            foreach ($n in $i.GetValueNames()) { $b = $i.GetValue($n); if ($b -is [byte[]] -and $b.Length -and ($b[0] % 2) -eq 1) { $approved[$n] = $false } }
+        }
+        $progs = @()
+        foreach ($e in @(Get-WORunEntries @('.'))) { if ($approved[$e.name] -ne $false) { $progs += $e.name } }
+        foreach ($dir in @([Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('CommonStartup'))) {
+            foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | Where-Object Name -ne 'desktop.ini')) { if ($approved[$f.Name] -ne $false) { $progs += $f.BaseName } }
+        }
+        $progs = @($progs | Sort-Object -Unique)
+        Write-WOItem 'Programmes au démarrage' $(if ($progs.Count) { "$($progs.Count) actif(s)" } else { 'aucun' }) INFO $(if ($progs.Count -gt 8) { 'à trier dans le Gestionnaire des tâches > Applications de démarrage' } else { '' })
+        foreach ($p in $progs) { Write-WOItem $p 'au démarrage' INFO -Sub }
+
+        $tasks = @()
+        try { $tasks = @(Get-WOStartupTasks) } catch { }
+        Write-WOItem 'Tâches planifiées tierces' $(if ($tasks.Count) { "$($tasks.Count) à l'ouverture de session ou au démarrage" } else { 'aucune' }) INFO
+        foreach ($t in $tasks) { Write-WOItem ($t.TrimStart('\')) 'tâche' INFO -Sub }
+
+        $svcs = @(Get-CimInstance Win32_Service -Filter "StartMode='Auto'" -Property Name, DisplayName, PathName -ErrorAction SilentlyContinue |
+            Where-Object { $_.PathName -and $_.PathName.Trim('"') -notmatch '^(?i)(%SystemRoot%|%windir%|[A-Z]:\\Windows\\)' -and $_.PathName -notmatch '(?i)\\Windows Defender\\|\\Microsoft\\Windows Defender' } |
+            Sort-Object DisplayName)
+        Write-WOItem 'Services tiers automatiques' $(if ($svcs.Count) { "$($svcs.Count)" } else { 'aucun' }) INFO
+        foreach ($s in $svcs) { Write-WOItem $s.DisplayName $s.Name INFO -Sub }
+    }
+}
+
+# ================================================================ Export HTML du rapport
+
+function Export-WOReportHtml {
+    # Page autonome (aucune ressource externe), mêmes sections et même bilan que l'écran Rapport.
+    param([object[]]$Sections, [object[]]$Alerts, [string]$Path)
+    # Échappe seulement & < > " ' (WebUtility.HtmlEncode de .NET Framework code aussi les accents en &#233;).
+    $e = { param($s) ([string]$s).Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;').Replace("'", '&#39;') }
+    $mark = @{ OK = '✓'; INFO = '·'; WARN = '▲'; ERR = '✕'; SKIP = '–' }
+    $sb = New-Object System.Text.StringBuilder
+    $null = $sb.Append(@"
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shushwin · rapport du $(Get-Date -Format 'dd/MM/yyyy HH:mm')</title>
+<style>
+:root { color-scheme: dark; --bg:#14121b; --panel:#1d1a27; --line:#2c2838; --text:#e9e6f2; --dim:#9a94ad; --ok:#5fd39a; --warn:#f2b85b; --err:#f2677a; --skip:#6f6984; --info:#8fb8ff; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 32px 20px 60px; }
+header h1 { margin: 0; font-size: 30px; letter-spacing: .5px; background: linear-gradient(90deg,#ff6fb5,#a77bff,#4fd6e8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+header p { margin: 4px 0 24px; color: var(--dim); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 18px 12px; margin-bottom: 16px; }
+h2 { font-size: 17px; margin: 12px 0 6px; }
+h2 small { color: var(--warn); font-weight: 400; margin-left: 8px; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+tr:first-child td { border-top: 0; }
+td.m { width: 22px; font-weight: 700; text-align: center; }
+td.l { width: 34%; color: var(--text); }
+td.v { color: var(--dim); overflow-wrap: anywhere; }
+tr.sub td.l { padding-left: 26px; color: var(--dim); }
+.OK { color: var(--ok); } .WARN { color: var(--warn); } .ERR { color: var(--err); } .SKIP { color: var(--skip); } .INFO { color: var(--info); }
+.adv { display: block; color: var(--warn); font-size: 13px; margin-top: 2px; }
+.bilan li { margin: 4px 0; } .bilan .s { color: var(--dim); margin-left: 6px; font-size: 13px; }
+footer { color: var(--skip); font-size: 13px; text-align: center; margin-top: 24px; }
+</style></head><body><main>
+<header><h1>Shushwin</h1><p>Rapport du $(Get-Date -Format 'dd/MM/yyyy à HH:mm') · $(& $e $env:COMPUTERNAME) · lecture seule</p></header>
+"@)
+    foreach ($sec in $Sections) {
+        $n = @($sec.Rows | Where-Object { $_.Level -in 'WARN', 'ERR' }).Count
+        $badge = if ($n) { "<small>$n à surveiller</small>" } else { '' }
+        $null = $sb.Append("<section><h2>$(& $e $sec.Title)$badge</h2><table>")
+        foreach ($r in $sec.Rows) {
+            $adv = if ($r.Advice) { "<span class=""adv"">↳ $(& $e $r.Advice)</span>" } else { '' }
+            $cls = if ($r.Sub) { ' class="sub"' } else { '' }
+            $null = $sb.Append("<tr$cls><td class=""m $($r.Level)"">$($mark[$r.Level])</td><td class=""l"">$(& $e $r.Label)</td><td class=""v"">$(& $e $r.Value)$adv</td></tr>")
+        }
+        $null = $sb.Append('</table></section>')
+    }
+    $null = $sb.Append('<section class="bilan"><h2>Bilan</h2>')
+    if (@($Alerts).Count) {
+        $null = $sb.Append("<p class=""WARN"">▲ $(@($Alerts).Count) point(s) à surveiller</p><ul>")
+        foreach ($al in $Alerts) { $null = $sb.Append("<li>$(& $e $al.Row.Label) · $(& $e $al.Row.Value)<span class=""s"">$(& $e $al.Section)</span></li>") }
+        $null = $sb.Append('</ul>')
+    }
+    else { $null = $sb.Append('<p class="OK">✓ Rien à signaler : tout est en ordre.</p>') }
+    $null = $sb.Append("</section><footer>Généré par Shushwin $(& $e $script:WOVersion) · fichier local, rien n'a été envoyé</footer></main></body></html>")
+    [IO.File]::WriteAllText($Path, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+}

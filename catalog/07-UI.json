@@ -65,6 +65,40 @@
       "actions": [
         { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize", "name": "StartupDelayInMSec", "kind": "DWord", "value": 0 }
       ]
+    },
+    {
+      "id": "UI-13", "title": "Menu clic droit complet (comme Windows 10)", "risk": "vert", "reversible": "oui",
+      "note": "plus besoin de « Afficher plus d'options » ; effet à la prochaine ouverture de session ou au redémarrage de l'Explorateur",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", "name": "(default)", "kind": "String", "value": "", "noDefault": true }
+      ]
+    },
+    {
+      "id": "UI-14", "title": "Raccourcis clavier d'accessibilité coupés (touches rémanentes, filtres, bascule)", "risk": "vert", "reversible": "oui",
+      "note": "plus de fenêtre « touches rémanentes » après 5 appuis sur Maj en jeu ; les fonctions restent dans Paramètres > Accessibilité",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Control Panel\\Accessibility\\StickyKeys", "name": "Flags", "kind": "String", "value": "506" },
+        { "type": "registry", "path": "HKCU:\\Control Panel\\Accessibility\\Keyboard Response", "name": "Flags", "kind": "String", "value": "122" },
+        { "type": "registry", "path": "HKCU:\\Control Panel\\Accessibility\\ToggleKeys", "name": "Flags", "kind": "String", "value": "58" }
+      ]
+    },
+    {
+      "id": "UI-15", "title": "« Secouer pour réduire » coupé", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "DisallowShaking", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "UI-16", "title": "Explorateur en affichage compact", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "UseCompactMode", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "UI-17", "title": "Nouveaux raccourcis sans « - Raccourci » dans le nom", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\NamingTemplates", "name": "ShortcutNameTemplate", "kind": "String", "value": "%s.lnk" }
+      ]
     }
   ]
 }

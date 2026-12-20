@@ -17,6 +17,10 @@
     {
       "id": "TIER-03", "title": "Composants AMD optionnels retirés du démarrage", "risk": "vert", "reversible": "oui",
       "actions": [ { "type": "script", "name": "RemoveStartupEntries", "label": "AMD Noise Suppression, AMD DVR, Ryzen Master SDK", "patterns": [ "^AMDNoiseSuppression", "AMD ?DVR", "RyzenMaster" ] } ]
+    },
+    {
+      "id": "TIER-04", "title": "Rapport démarrage (programmes, tâches et services tiers)", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportStartup" } ]
     }
   ]
 }

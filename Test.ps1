@@ -539,6 +539,56 @@ finally {
     Remove-Item -LiteralPath $sbDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ---------------------------------------------------------------- Nettoyage générique et export HTML (bac à sable)
+
+Group-Tests 'Nettoyage et export HTML (bac à sable)'
+
+$sbDir = Join-Path ([IO.Path]::GetTempPath()) ('shushwin-clean-' + [guid]::NewGuid().ToString('N'))
+try {
+    $null = New-Item -ItemType Directory -Path "$sbDir\racine\sous\vide-ensuite" -Force
+    $old = (Get-Date).AddDays(-40)
+    foreach ($f in 'racine\vieux.dmp', 'racine\sous\vide-ensuite\vieux.log', 'seul.dmp') {
+        $p = Join-Path $sbDir $f
+        Set-Content -LiteralPath $p -Value ('x' * 2000)
+        (Get-Item -LiteralPath $p).LastWriteTime = $old
+    }
+    Set-Content -LiteralPath "$sbDir\racine\recent.dmp" -Value 'garder'
+    $env:SHUSHWIN_TEST_DIR = $sbDir
+    $a = [pscustomobject]@{ name = 'CleanPaths'; label = 'test'; days = 30; paths = @('%SHUSHWIN_TEST_DIR%\racine', '%SHUSHWIN_TEST_DIR%\seul.dmp', '%SHUSHWIN_TEST_DIR%\absent') }
+    $c = $script:WOCustom['CleanPaths']
+
+    Test-Case 'CleanPaths : seuls les fichiers trop vieux partent, la racine et les récents restent' {
+        $before = & $c.Get $a
+        Assert-True ($before.size -ge 6000) "taille vue avant : $($before.size)"
+        & $c.Apply $a
+        Assert-True (-not (Test-Path "$sbDir\racine\vieux.dmp") -and -not (Test-Path "$sbDir\seul.dmp")) 'un vieux fichier est resté'
+        Assert-True (Test-Path "$sbDir\racine\recent.dmp") 'un fichier récent a été supprimé'
+        Assert-True (Test-Path "$sbDir\racine") 'la racine a été supprimée'
+        Assert-True (-not (Test-Path "$sbDir\racine\sous")) 'les dossiers vidés sont restés'
+        Assert-True ((& $c.IsDesired $a (& $c.Get $a))) 'le nettoyage n''est pas vu « en place » ensuite'
+    }
+
+    Test-Case 'Export HTML : page complète, texte échappé' {
+        $rows = @(
+            [pscustomobject]@{ Label = '<script>alert(1)</script>'; Value = 'a & b'; Level = 'WARN'; Advice = 'conseil "x"'; Sub = $false },
+            [pscustomobject]@{ Label = 'détail'; Value = 'é ✓'; Level = 'OK'; Advice = ''; Sub = $true }
+        )
+        $secs = @([pscustomobject]@{ Title = 'Section <1>'; Rows = $rows })
+        $al = @([pscustomobject]@{ Section = 'Section <1>'; Row = $rows[0] })
+        $html = Join-Path $sbDir 'rapport.html'
+        Export-WOReportHtml $secs $al $html
+        $t = [IO.File]::ReadAllText($html, [Text.Encoding]::UTF8)
+        Assert-True ($t.StartsWith('<!DOCTYPE html>') -and $t.TrimEnd().EndsWith('</html>')) 'page incomplète'
+        Assert-True ($t -notmatch '<script>') 'texte non échappé (balise script présente)'
+        Assert-True ($t.Contains('&lt;script&gt;') -and $t.Contains('a &amp; b') -and $t.Contains('é ✓')) 'échappement ou accents incorrects'
+        Assert-True ($t -notmatch '(?i)https?://') 'la page charge une ressource externe'
+    }
+}
+finally {
+    Remove-Item Env:\SHUSHWIN_TEST_DIR -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $sbDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 # ---------------------------------------------------------------- Confidentialité
 
 Group-Tests 'Confidentialité du dépôt'
