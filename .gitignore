@@ -4,3 +4,7 @@ version.txt
 
 # Fichier de reprise du projet (materiel, chemins, historique) : reste sur le PC
 context.md
+
+# Aperçu généré par tools\New-Icon.ps1, et zip de Release construit localement
+tools/icon-preview.png
+dist/

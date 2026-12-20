@@ -81,8 +81,8 @@ Write-Host ("  {0} fichiers suivis, {1} scripts, {2} réglages" -f $tracked.Coun
 
 Group-Tests 'Fichiers'
 
-Test-Case 'Les .ps1 sont en UTF-8 avec BOM' {
-    Assert-Empty ($ps1 | Where-Object { $b = [IO.File]::ReadAllBytes($_); -not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) } | ForEach-Object { & $rel $_ }) 'sans BOM :'
+Test-Case 'Les .ps1 sont en UTF-8 avec BOM (sauf get.ps1)' {
+    Assert-Empty ($ps1 | Where-Object { (Split-Path $_ -Leaf) -ne 'get.ps1' } | Where-Object { $b = [IO.File]::ReadAllBytes($_); -not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) } | ForEach-Object { & $rel $_ }) 'sans BOM :'
 }
 
 Test-Case 'Les .ps1 n''ont aucune erreur de syntaxe' {
@@ -92,6 +92,21 @@ Test-Case 'Les .ps1 n''ont aucune erreur de syntaxe' {
         foreach ($x in @($e)) { '{0}:{1} {2}' -f (& $rel $f), $x.Extent.StartLineNumber, $x.Message }
     }
     Assert-Empty $bad 'erreurs :'
+}
+
+Test-Case 'get.ps1 est en ASCII pur, sans BOM ni exit (exécuté par irm | iex)' {
+    $f = Join-Path $root 'get.ps1'
+    Assert-True (Test-Path -LiteralPath $f) 'get.ps1 absent'
+    $b = [IO.File]::ReadAllBytes($f)
+    Assert-True (-not ($b | Where-Object { $_ -gt 127 })) 'caractère non ASCII dans get.ps1'
+    Assert-True ([IO.File]::ReadAllText($f) -notmatch '(?m)^\s*exit\b') 'exit fermerait la console de l''utilisateur'
+}
+
+Test-Case 'VERSION au format X.Y.Z, icône valide' {
+    $v = (Get-Content -LiteralPath (Join-Path $root 'VERSION') -TotalCount 1).Trim()
+    Assert-True ($v -match '^\d+\.\d+\.\d+$') "VERSION « $v »"
+    $ico = [IO.File]::ReadAllBytes((Join-Path $root 'assets\shushwin.ico'))
+    Assert-True ($ico.Length -gt 1000 -and $ico[0] -eq 0 -and $ico[1] -eq 0 -and $ico[2] -eq 1 -and $ico[3] -eq 0) 'assets\shushwin.ico invalide'
 }
 
 Test-Case 'Les .cmd sont en CRLF' {
@@ -285,6 +300,18 @@ if ($git -and (Test-Path -LiteralPath (Join-Path $root '.git'))) {
         $mails = @(& git.exe -C $root log --format='%ae%n%ce' | Sort-Object -Unique)
         Assert-Empty ($mails | Where-Object { $_ -notlike '*@users.noreply.github.com' }) 'adresses visibles :'
         Assert-Empty (@(& git.exe -C $root log --format='%h %B') | Where-Object { $_ -match ('cla' + 'ude|Co-Auth' + 'ored-By') }) 'messages :'
+    }
+    Test-Case 'Le zip de Release contient le nécessaire et pas les outils' {
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ('shushwin-zip-' + [guid]::NewGuid().ToString('N') + '.zip')
+        try {
+            & git.exe -C $root archive --format=zip --prefix=Shushwin/ -o $tmp HEAD
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $z = [IO.Compression.ZipFile]::OpenRead($tmp)
+            $names = @($z.Entries | ForEach-Object FullName); $z.Dispose()
+            foreach ($n in 'Shushwin/Start.ps1', 'Shushwin/Shushwin.cmd', 'Shushwin/VERSION', 'Shushwin/assets/shushwin.ico', 'Shushwin/install.ps1', 'Shushwin/Update.cmd') { Assert-True ($names -contains $n) "$n absent du zip (fichier non commité ?)" }
+            Assert-Empty ($names | Where-Object { $_ -like 'Shushwin/tools/*' -or $_ -like 'Shushwin/.git*' -or $_ -like '*context.md' -or $_ -like 'Shushwin/backups/*' }) 'ne devrait pas être dans le zip :'
+        }
+        finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
     }
     Test-Case 'context.md et backups\ restent hors du dépôt' {
         Assert-Empty (@(& git.exe -C $root ls-files) | Where-Object { $_ -eq 'context.md' -or $_ -like 'backups/*' }) 'suivis par git :'

@@ -101,6 +101,8 @@ $script:WO.NoDefaultUser = [bool]$NoDefaultUser
 $script:WO.Interactive = [Environment]::UserInteractive -and -not $Yes
 
 $null = Enable-WOVirtualTerminal
+$script:WOVersion = try { (Get-Content -LiteralPath (Join-Path $root 'VERSION') -TotalCount 1).Trim() } catch { '?' }
+try { $Host.UI.RawUI.WindowTitle = "Shushwin $script:WOVersion" + $(if ($isAdmin) { ' (administrateur)' } else { '' }) } catch { }
 $script:WOSys = Get-WOSystemInfo
 
 function Get-WOCatalog {

@@ -1,2 +1,7 @@
 # Fichiers gardes octet pour octet : les .ps1 doivent rester en UTF-8 avec BOM et les .cmd en CRLF.
 * -text
+
+# Exclus du zip de Release (git archive) : outils de développement et réglages git.
+.gitattributes export-ignore
+.gitignore export-ignore
+tools/ export-ignore

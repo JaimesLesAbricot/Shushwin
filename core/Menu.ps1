@@ -295,7 +295,7 @@ function Write-WOLogo {
     $side = @(
         @('', 'dim'),
         @('Windows 11 silencieux et optimisé', 'soft'),
-        @('jeu · dev · FACEIT', 'dim'),
+        @(('v{0} · jeu · dev · FACEIT' -f $script:WOVersion), 'dim'),
         @((Get-Date -Format 'dddd d MMMM, HH:mm'), 'faint'),
         @('', 'dim')
     )

@@ -8,6 +8,7 @@ Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'ant
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
 ![FACEIT compatible](https://img.shields.io/badge/FACEIT-compatible-FF5500?style=for-the-badge&logo=faceit&logoColor=white)
+![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-C792EA?style=for-the-badge)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-2EA44F?style=for-the-badge)
 
 [Installer](#installation) · [Le menu](#menu) · [Ce qui est optimisé](#reglages) · [Sécurité](#securite) · [Tests](#tests) · [Ligne de commande](#cli)
@@ -35,26 +36,39 @@ Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'ant
 
 ## 📦 Installation
 
-> [!NOTE]
-> Le dépôt est **privé** : l'installation passe par GitHub CLI (`gh`) et un compte GitHub qui a accès au dépôt.
-
-Dans une console **PowerShell** ordinaire (pas besoin d'admin), colle cette ligne :
+Dans une console **PowerShell** (pas besoin d'admin) :
 
 ```powershell
-winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements; $env:Path += ";$env:ProgramFiles\GitHub CLI"; gh auth status *>$null; if ($LASTEXITCODE -ne 0) { gh auth login --hostname github.com --git-protocol https --web }; $f = "$env:TEMP\Shushwin-install.ps1"; Invoke-WebRequest -UseBasicParsing "https://api.github.com/repos/JaimesLesAbricot/Shushwin/contents/install.ps1" -Headers @{ Authorization = "Bearer $(gh auth token)"; Accept = 'application/vnd.github.raw' } -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+irm https://github.com/JaimesLesAbricot/Shushwin/releases/latest/download/get.ps1 | iex
+```
+
+Elle télécharge la dernière version dans `%LOCALAPPDATA%\Shushwin`, crée le raccourci **Shushwin** sur le Bureau (avec son icône) et ouvre le menu.
+
+> [!NOTE]
+> Tant que le dépôt est **privé**, cette commande ne fonctionne pas encore : utilise celle ci-dessous.
+
+<details>
+<summary>🔒 Dépôt privé : installation avec GitHub CLI</summary>
+
+```powershell
+winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements; $env:Path += ";$env:ProgramFiles\GitHub CLI"; gh auth status *>$null; if ($LASTEXITCODE -ne 0) { gh auth login --hostname github.com --git-protocol https --web }; gh release download --repo JaimesLesAbricot/Shushwin --pattern install.ps1 --dir $env:TEMP --clobber; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install.ps1"
 ```
 
 | Étape | Ce qui se passe |
 |:---:|---|
 | 1 | Installe GitHub CLI s'il manque (Windows peut demander l'accord administrateur). |
 | 2 | Si tu n'es pas connecté : un code `XXXX-XXXX` s'affiche dans la console, le navigateur s'ouvre, colle le code et valide. |
-| 3 | Télécharge la dernière version dans `%LOCALAPPDATA%\Shushwin`. |
-| 4 | Crée le raccourci **Shushwin** sur le Bureau et ouvre le menu. |
+| 3 | Télécharge la dernière Release dans `%LOCALAPPDATA%\Shushwin`, crée le raccourci et ouvre le menu. |
+
+</details>
+
+### 🎒 Version portable
+
+Télécharge **`Shushwin.zip`** depuis la page [Releases](https://github.com/JaimesLesAbricot/Shushwin/releases/latest), extrais-le où tu veux (clé USB comprise) et double-clique sur **`Shushwin.cmd`**. Rien n'est installé ; les sauvegardes se rangent dans le dossier `backups\` à côté.
 
 ### 🔄 Mettre à jour
 
-Double-clic sur **`Update.cmd`** dans `%LOCALAPPDATA%\Shushwin` (ou relancer la ligne ci-dessus).
-Le dossier `backups\` est conservé, tes annulations restent possibles.
+Double-clic sur **`Update.cmd`** dans `%LOCALAPPDATA%\Shushwin` (ou relancer la commande d'installation) : récupère la dernière Release. Le dossier `backups\` est conservé, tes annulations restent possibles.
 
 > [!TIP]
 > Sur une copie de développement (dossier cloné avec git), l'installateur refuse de l'écraser : utilise `git pull`.
@@ -137,7 +151,7 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 ## 🧪 Tests
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Test.ps1         # 24 tests, quelques secondes, rien n'est modifié
+powershell -ExecutionPolicy Bypass -File .\Test.ps1         # tests rapides, quelques secondes, rien n'est modifié
 powershell -ExecutionPolicy Bypass -File .\Test.ps1 -Full   # + simulation complète du profil Complet
 ```
 
@@ -192,7 +206,9 @@ Le code de sortie vaut le nombre de tests en échec : à lancer avant chaque com
 Shushwin/
 ├── Start.ps1            paramètres, relance admin, exécutions
 ├── Shushwin.cmd      lanceur (double-clic)
-├── install.ps1          installation et mise à jour depuis GitHub
+├── get.ps1              amorce de l'installation en une commande (irm | iex)
+├── install.ps1          installation et mise à jour depuis la dernière Release
+├── VERSION              numéro de version (Release vX.Y.Z)
 ├── Update.cmd           mise à jour en un clic
 ├── Test.ps1             tests automatiques (sans dépendance)
 ├── core/
@@ -205,6 +221,8 @@ Shushwin/
 ├── catalog/             un fichier JSON par module, un objet par réglage
 ├── profiles/            Prudent et Complet
 ├── apps/winget.json     applications proposées
+├── assets/shushwin.ico  icône du raccourci
+├── tools/               New-Icon.ps1 (icône), New-Release.ps1 (publication) ; hors du zip
 └── backups/             journaux, états, annulations (propres à chaque PC, hors du dépôt)
 ```
 
