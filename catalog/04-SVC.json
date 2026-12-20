@@ -1,0 +1,52 @@
+{
+  "module": "SVC",
+  "title": "Services et tâches planifiées",
+  "tweaks": [
+    {
+      "id": "SVC-01", "note": "PcaPatchDbTask n'est plus touchée : Windows la réactive à chaque démarrage", "title": "Tâches Application Experience", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "task", "path": "\\Microsoft\\Windows\\Application Experience\\",
+        "names": [ "MareBackup", "Microsoft Compatibility Appraiser", "Microsoft Compatibility Appraiser Exp", "StartupAppTask", "ProgramDataUpdater" ] } ]
+    },
+    {
+      "id": "SVC-02", "title": "Tâches CEIP", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "task", "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\", "names": [ "Consolidator", "UsbCeip" ] } ]
+    },
+    {
+      "id": "SVC-03", "title": "Tâches Device Information", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "task", "path": "\\Microsoft\\Windows\\Device Information\\", "names": [ "Device", "Device User" ] } ]
+    },
+    {
+      "id": "SVC-04", "title": "Tâches Feedback", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "task", "path": "\\Microsoft\\Windows\\Feedback\\Siuf\\", "names": [ "DmClient", "DmClientOnScenarioDownload" ] } ]
+    },
+    {
+      "id": "SVC-05", "title": "Tâches Flighting (données d'usage)", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "task", "path": "\\Microsoft\\Windows\\Flighting\\FeatureConfig\\", "names": [ "UsageDataReporting", "UsageDataReceiver", "UsageDataFlushing" ] } ]
+    },
+    {
+      "id": "SVC-06", "title": "Tâches Maps", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "task", "path": "\\Microsoft\\Windows\\Maps\\", "names": [ "MapsToastTask", "MapsUpdateTask" ] } ]
+    },
+    {
+      "id": "SVC-07", "title": "Tâche WER QueueReporting", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "task", "path": "\\Microsoft\\Windows\\Windows Error Reporting\\", "names": [ "QueueReporting" ] } ]
+    },
+    {
+      "id": "SVC-08", "title": "Service WerSvc en manuel", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "service", "name": "WerSvc", "startup": "Manual" } ]
+    },
+    {
+      "id": "SVC-09", "title": "Service Spooler désactivé (aucune imprimante physique)", "risk": "orange", "reversible": "oui",
+      "when": [ "noPhysicalPrinter" ],
+      "actions": [ { "type": "service", "name": "Spooler", "startup": "Disabled", "stop": true } ]
+    },
+    {
+      "id": "SVC-10", "title": "Service lfsvc (géolocalisation) en manuel", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "service", "name": "lfsvc", "startup": "Manual" } ]
+    },
+    {
+      "id": "SVC-11", "title": "Indexation des bibliothèques de jeux et de dev", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportSearchIndex" } ]
+    }
+  ]
+}

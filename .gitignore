@@ -1,0 +1,6 @@
+# Donnees locales : journaux, sauvegardes et annulations propres a chaque PC
+backups/
+version.txt
+
+# Fichier de reprise du projet (materiel, chemins, historique) : reste sur le PC
+context.md

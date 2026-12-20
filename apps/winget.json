@@ -1,0 +1,50 @@
+{
+  "excluded": [
+    { "name": "FanControl", "reason": "pilote PawnIO bloqué par FACEIT" },
+    { "name": "HWiNFO / LibreHardwareMonitor (anciennes versions)", "reason": "pilote WinRing0 bloqué par FACEIT" }
+  ],
+  "categories": [
+    {
+      "name": "Jeu",
+      "apps": [
+        { "id": "Valve.Steam", "name": "Steam" },
+        { "id": "FACEITLTD.FACEITClient", "name": "FACEIT", "note": "installe aussi FACEIT AC" },
+        { "id": "Blizzard.BattleNet", "name": "Battle.net" },
+        { "id": "EpicGames.EpicGamesLauncher", "name": "Epic Games Launcher" },
+        { "id": "Mojang.MinecraftLauncher", "name": "Launcher Minecraft" }
+      ]
+    },
+    {
+      "name": "Navigation et communication",
+      "apps": [
+        { "id": "Mozilla.Firefox", "name": "Firefox" },
+        { "id": "Discord.Discord", "name": "Discord" },
+        { "id": "Google.GoogleDrive", "name": "Google Drive" }
+      ]
+    },
+    {
+      "name": "Développement",
+      "apps": [
+        { "id": "Microsoft.VisualStudioCode", "name": "VS Code" },
+        { "id": "Microsoft.WindowsTerminal", "name": "Windows Terminal" },
+        { "id": "Git.Git", "name": "Git" },
+        { "id": "Python.PythonInstallManager", "name": "Python" },
+        { "id": "OpenJS.NodeJS.LTS", "name": "Node.js LTS" },
+        { "id": "Docker.DockerDesktop", "name": "Docker Desktop" },
+        { "id": "Microsoft.PowerShell", "name": "PowerShell 7" }
+      ]
+    },
+    {
+      "name": "Utilitaires",
+      "apps": [
+        { "id": "7zip.7zip", "name": "7-Zip" },
+        { "id": "VideoLAN.VLC", "name": "VLC" },
+        { "id": "Notepad++.Notepad++", "name": "Notepad++" },
+        { "id": "voidtools.Everything", "name": "Everything" },
+        { "id": "ShareX.ShareX", "name": "ShareX" },
+        { "id": "Logitech.GHUB", "name": "Logitech G HUB" },
+        { "id": "SteelSeries.GG", "name": "SteelSeries GG" }
+      ]
+    }
+  ]
+}

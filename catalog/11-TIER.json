@@ -1,0 +1,22 @@
+{
+  "module": "TIER",
+  "title": "Logiciels tiers",
+  "tweaks": [
+    {
+      "id": "TIER-01", "title": "Restes NVIDIA désinstallés", "risk": "vert", "reversible": "partiel",
+      "when": [ "noNvidiaGpu" ],
+      "actions": [
+        { "type": "appx", "names": [ "NVIDIACorp.NVIDIAControlPanel" ] },
+        { "type": "report", "name": "ReportNvidiaLeftovers" }
+      ]
+    },
+    {
+      "id": "TIER-02", "title": "Google Play Games désinstallé", "risk": "vert", "reversible": "partiel",
+      "actions": [ { "type": "script", "name": "WingetUninstall", "displayName": "Google Play Games", "wingetId": "Google.PlayGames", "match": "^Google Play Games$" } ]
+    },
+    {
+      "id": "TIER-03", "title": "Composants AMD optionnels retirés du démarrage", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "script", "name": "RemoveStartupEntries", "label": "AMD Noise Suppression, AMD DVR, Ryzen Master SDK", "patterns": [ "^AMDNoiseSuppression", "AMD ?DVR", "RyzenMaster" ] } ]
+    }
+  ]
+}

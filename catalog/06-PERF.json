@@ -1,0 +1,115 @@
+{
+  "module": "PERF",
+  "title": "Performance et jeu",
+  "tweaks": [
+    {
+      "id": "PERF-01", "title": "Plan d'alimentation Utilisation normale", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "script", "name": "PowerPlanBalanced" } ]
+    },
+    {
+      "id": "PERF-02", "title": "Mode Jeu activé", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\GameBar", "name": "AutoGameModeEnabled", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "PERF-03", "title": "Optimisations des jeux fenêtrés activées", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "script", "name": "DxGlobalSetting", "setting": "SwapEffectUpgradeEnable", "value": "1" } ]
+    },
+    {
+      "id": "PERF-04", "title": "Préférence GPU Hautes performances pour cs2.exe", "risk": "vert", "reversible": "oui",
+      "when": [ "multiGpu", "cs2Installed" ],
+      "actions": [ { "type": "script", "name": "Cs2GpuPreference" } ]
+    },
+    {
+      "id": "PERF-05", "title": "Démarrage rapide désactivé", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", "name": "HiberbootEnabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PERF-06", "title": "Hibernation désactivée (PC fixe)", "risk": "vert", "reversible": "oui",
+      "when": [ "desktop" ],
+      "actions": [ { "type": "script", "name": "Hibernation" } ]
+    },
+    {
+      "id": "PERF-07", "title": "Applis en arrière-plan limitées", "risk": "orange", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy", "name": "LetAppsRunInBackground", "kind": "DWord", "value": 2 }
+      ]
+    },
+    {
+      "id": "PERF-08", "title": "useplatformclock supprimé s'il est présent", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "script", "name": "RemoveUsePlatformClock" } ]
+    },
+    {
+      "id": "PERF-09", "title": "Assistant de stockage activé", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy", "kind": "DWord",
+          "values": [ { "name": "01", "value": 1 }, { "name": "04", "value": 1 }, { "name": "08", "value": 1 }, { "name": "256", "value": 30 } ] }
+      ]
+    },
+    {
+      "id": "PERF-10", "title": "HAGS laissé tel quel", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportHags" }, { "type": "report", "name": "ReportCs2Advice" } ]
+    },
+    {
+      "id": "PERF-11", "title": "MPO désactivé (seulement en cas de scintillement)", "risk": "orange", "reversible": "oui", "reboot": true,
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\Dwm", "name": "OverlayTestMode", "kind": "DWord", "value": 5 }
+      ]
+    },
+    {
+      "id": "PERF-12", "title": "Souris sans accélération", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Control Panel\\Mouse", "kind": "String",
+          "values": [ { "name": "MouseSpeed", "value": "0" }, { "name": "MouseThreshold1", "value": "0" }, { "name": "MouseThreshold2", "value": "0" } ] }
+      ]
+    },
+    {
+      "id": "PERF-13", "title": "Veille USB et économies PCIe coupées sur secteur", "risk": "vert", "reversible": "oui",
+      "note": "évite les micro-coupures de la souris et du casque ; plan d'alimentation actif, sur secteur seulement",
+      "when": [ "desktop" ],
+      "actions": [
+        { "type": "script", "name": "PowerSettingAC", "label": "suspension sélective USB", "subgroup": "2a737441-1930-4402-8d77-b2bebba308a3", "setting": "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", "value": 0 },
+        { "type": "script", "name": "PowerSettingAC", "label": "économies d'énergie des liens PCIe (ASPM)", "subgroup": "501a4d13-42af-4429-9fd1-a8218c268e20", "setting": "ee12f906-d277-404b-b6da-e5fa1a576df5", "value": 0 }
+      ]
+    },
+    {
+      "id": "PERF-14", "title": "Priorité processeur au programme au premier plan", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : Win32PrioritySeparation 0x26 (quanta courts et variables, bonus triple au premier plan)",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl", "name": "Win32PrioritySeparation", "kind": "DWord", "value": 38 }
+      ]
+    },
+    {
+      "id": "PERF-15", "title": "MMCSS : 10 % du processeur réservés au fond au lieu de 20 %", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : SystemResponsiveness 10 ; jeux et audio passent avant les tâches de fond",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile", "name": "SystemResponsiveness", "kind": "DWord", "value": 10 }
+      ]
+    },
+    {
+      "id": "PERF-16", "title": "NTFS : date de dernier accès et noms courts 8.3 coupés", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : moins d'écritures disque ; les noms 8.3 existants sont gardés ; effet complet après redémarrage",
+      "actions": [
+        { "type": "script", "name": "NtfsBehavior", "label": "mise à jour de la date de dernier accès", "setting": "disablelastaccess", "regName": "NtfsDisableLastAccessUpdate", "value": 1, "accept": [ 1, 3 ] },
+        { "type": "script", "name": "NtfsBehavior", "label": "création des noms courts 8.3", "setting": "disable8dot3", "regName": "NtfsDisable8dot3NameCreation", "value": 1, "accept": [ 1 ] }
+      ]
+    },
+    {
+      "id": "PERF-17", "title": "Fault Tolerant Heap désactivé", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : Windows ne ralentit plus les programmes qui ont déjà planté",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\FTH", "name": "Enabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PERF-18", "title": "La maintenance automatique ne réveille plus le PC", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : la maintenance (TRIM, mises à jour) tourne toujours, mais seulement quand le PC est allumé",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\Maintenance", "name": "WakeUp", "kind": "DWord", "value": 0 }
+      ]
+    }
+  ]
+}

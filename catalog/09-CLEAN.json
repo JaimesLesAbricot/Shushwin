@@ -1,0 +1,22 @@
+{
+  "module": "CLEAN",
+  "title": "Nettoyage disque",
+  "tweaks": [
+    {
+      "id": "CLEAN-01", "note": "nettoyage : revient à chaque passage", "title": "Fichiers temporaires", "risk": "vert", "reversible": "non",
+      "actions": [ { "type": "script", "name": "CleanTemp" } ]
+    },
+    {
+      "id": "CLEAN-02", "note": "nettoyage : revient à chaque passage", "title": "Cache Windows Update", "risk": "vert", "reversible": "non",
+      "actions": [ { "type": "script", "name": "CleanUpdateCache" } ]
+    },
+    {
+      "id": "CLEAN-03", "note": "nettoyage : toujours proposé, plusieurs minutes", "title": "Composants Windows obsolètes (DISM)", "risk": "vert", "reversible": "non",
+      "actions": [ { "type": "script", "name": "ComponentCleanup" } ]
+    },
+    {
+      "id": "CLEAN-04", "note": "nettoyage : les jeux recompilent leurs shaders au lancement suivant", "title": "Caches de shaders", "risk": "orange", "reversible": "non",
+      "actions": [ { "type": "script", "name": "CleanShaderCache" } ]
+    }
+  ]
+}

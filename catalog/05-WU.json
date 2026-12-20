@@ -1,0 +1,43 @@
+{
+  "module": "WU",
+  "title": "Windows Update",
+  "tweaks": [
+    {
+      "id": "WU-01", "title": "Version de Windows verrouillée", "risk": "orange", "reversible": "oui",
+      "when": [ "notInsider" ],
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "TargetReleaseVersion", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "kind": "String",
+          "values": [ { "name": "ProductVersion", "value": "Windows 11" }, { "name": "TargetReleaseVersionInfo", "value": "{DisplayVersion}" } ] }
+      ]
+    },
+    {
+      "id": "WU-02", "title": "Pilotes exclus de Windows Update", "risk": "orange", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "ExcludeWUDriversInQualityUpdate", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "WU-03", "title": "Pas d'aperçus ni de fonctions en avant-première", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "name": "IsContinuousInnovationOptedIn", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "WU-04", "title": "Pas de redémarrage automatique en session ouverte", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "name": "NoAutoRebootWithLoggedOnUsers", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "WU-05", "title": "Optimisation de la distribution sans partage pair à pair", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "name": "DODownloadMode", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "WU-06", "title": "Pas de mise à jour d'autres produits Microsoft", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "script", "name": "MicrosoftUpdateOff" } ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "module": "NET",
+  "title": "Réseau",
+  "tweaks": [
+    {
+      "id": "NET-01", "title": "Rapport carte réseau (vitesse négociée)", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportNetwork" } ]
+    },
+    {
+      "id": "NET-02", "title": "Économie d'énergie de la carte Ethernet coupée (PC fixe)", "risk": "vert", "reversible": "oui",
+      "when": [ "desktop" ],
+      "actions": [ { "type": "script", "name": "EthernetPowerSaving" } ]
+    },
+    {
+      "id": "NET-03", "title": "DNS chiffré (DoH) sur les DNS déjà choisis", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "script", "name": "DnsOverHttps" } ]
+    },
+    {
+      "id": "NET-04", "title": "Cartes réseau virtuelles", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportVirtualAdapters" } ]
+    }
+  ]
+}

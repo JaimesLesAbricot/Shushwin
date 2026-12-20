@@ -1,0 +1,108 @@
+{
+  "module": "PRIV",
+  "title": "Vie privée et télémétrie",
+  "tweaks": [
+    {
+      "id": "PRIV-01", "title": "Télémétrie au minimum", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "name": "AllowTelemetry", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-02", "title": "Service DiagTrack désactivé", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "service", "name": "DiagTrack", "startup": "Disabled", "stop": true } ]
+    },
+    {
+      "id": "PRIV-03", "title": "Service dmwappushservice désactivé", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "service", "name": "dmwappushservice", "startup": "Disabled", "stop": true } ]
+    },
+    {
+      "id": "PRIV-04", "title": "Identifiant publicitaire coupé", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo", "name": "DisabledByGroupPolicy", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "name": "Enabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-05", "title": "Expériences personnalisées coupées", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "name": "TailoredExperiencesWithDiagnosticDataEnabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-06", "title": "Historique d'activité coupé", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System", "kind": "DWord",
+          "values": [ { "name": "EnableActivityFeed", "value": 0 }, { "name": "PublishUserActivities", "value": 0 }, { "name": "UploadUserActivities", "value": 0 } ] }
+      ]
+    },
+    {
+      "id": "PRIV-07", "title": "Feedback Windows jamais demandé", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "name": "DoNotShowFeedbackNotifications", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Siuf\\Rules", "name": "NumberOfSIUFInPeriod", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-08", "title": "Saisie et écriture manuscrite non envoyées", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\InputPersonalization", "kind": "DWord",
+          "values": [ { "name": "RestrictImplicitTextCollection", "value": 1 }, { "name": "RestrictImplicitInkCollection", "value": 1 } ] },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\InputPersonalization\\TrainedDataStore", "name": "HarvestContacts", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-09", "title": "Rapport d'erreurs Windows non envoyé", "risk": "orange", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Error Reporting", "name": "Disabled", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "PRIV-10", "title": "Service de localisation coupé", "risk": "orange", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors", "name": "DisableLocation", "kind": "DWord", "value": 1 }
+      ]
+    },
+    {
+      "id": "PRIV-11", "title": "Services MapsBroker et RetailDemo désactivés", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "service", "name": "MapsBroker", "startup": "Disabled", "stop": true },
+        { "type": "service", "name": "RetailDemo", "startup": "Disabled", "stop": true }
+      ]
+    },
+    {
+      "id": "PRIV-12", "title": "Dernières tâches de télémétrie désactivées", "risk": "vert", "reversible": "oui",
+      "note": "Autochk Proxy (CEIP de chkdsk), diagnostic d'efficacité énergétique, télémétrie Sustainability",
+      "actions": [
+        { "type": "task", "path": "\\Microsoft\\Windows\\Autochk\\", "names": [ "Proxy" ] },
+        { "type": "task", "path": "\\Microsoft\\Windows\\Power Efficiency Diagnostics\\", "names": [ "AnalyzeSystem" ] },
+        { "type": "task", "path": "\\Microsoft\\Windows\\Sustainability\\", "names": [ "SustainabilityTelemetry" ] }
+      ]
+    },
+    {
+      "id": "PRIV-13", "title": "Tâches du contrôle parental Microsoft Family désactivées", "risk": "orange", "reversible": "oui",
+      "note": "à ne pas appliquer si un compte enfant Microsoft Family utilise ce PC",
+      "actions": [
+        { "type": "task", "path": "\\Microsoft\\Windows\\Shell\\", "names": [ "FamilySafetyMonitor", "FamilySafetyRefreshTask" ] }
+      ]
+    },
+    {
+      "id": "PRIV-14", "title": "Reconnaissance vocale en ligne coupée", "risk": "vert", "reversible": "oui",
+      "note": "la dictée reste disponible hors ligne ; la voix n'est plus envoyée à Microsoft",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy", "name": "HasAccepted", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "PRIV-15", "title": "Stratégies de télémétrie complémentaires", "risk": "vert", "reversible": "oui",
+      "note": "CEIP, télémétrie et inventaire des applis, nom du PC et journaux de diagnostic non envoyés",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\SQMClient\\Windows", "name": "CEIPEnable", "kind": "DWord", "value": 0 },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "kind": "DWord",
+          "values": [ { "name": "AITEnable", "value": 0 }, { "name": "DisableInventory", "value": 1 } ] },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "kind": "DWord",
+          "values": [ { "name": "AllowDeviceNameInTelemetry", "value": 0 }, { "name": "LimitDiagnosticLogCollection", "value": 1 }, { "name": "LimitDumpCollection", "value": 1 } ] }
+      ]
+    }
+  ]
+}

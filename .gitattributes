@@ -1,0 +1,2 @@
+# Fichiers gardes octet pour octet : les .ps1 doivent rester en UTF-8 avec BOM et les .cmd en CRLF.
+* -text

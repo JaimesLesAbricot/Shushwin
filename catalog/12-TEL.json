@@ -1,0 +1,41 @@
+{
+  "module": "TEL",
+  "title": "Télémétrie des logiciels",
+  "tweaks": [
+    {
+      "id": "TEL-01", "title": "Firefox : télémétrie, études et contenus sponsorisés coupés", "risk": "vert", "reversible": "oui",
+      "note": "Firefox affichera « Votre navigateur est géré par votre organisation » : normal, ce sont ces règles",
+      "when": [ "firefoxInstalled" ],
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Mozilla\\Firefox", "kind": "DWord",
+          "values": [ { "name": "DisableTelemetry", "value": 1 }, { "name": "DisableFirefoxStudies", "value": 1 },
+                      { "name": "DisableDefaultBrowserAgent", "value": 1 }, { "name": "DisablePocket", "value": 1 } ] },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxHome", "kind": "DWord",
+          "values": [ { "name": "SponsoredTopSites", "value": 0 }, { "name": "SponsoredPocket", "value": 0 }, { "name": "SponsoredStories", "value": 0 } ] },
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Mozilla\\Firefox\\FirefoxSuggest", "kind": "DWord",
+          "values": [ { "name": "SponsoredSuggestions", "value": 0 }, { "name": "ImproveSuggest", "value": 0 } ] }
+      ]
+    },
+    {
+      "id": "TEL-02", "title": "Office : données de diagnostic et feedback coupés", "risk": "vert", "reversible": "oui",
+      "note": "les services connectés (traduction, Designer...) restent actifs",
+      "when": [ "officeInstalled" ],
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\office\\common\\clienttelemetry", "name": "SendTelemetry", "kind": "DWord", "value": 3 },
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\office\\16.0\\common\\clienttelemetry", "name": "DisableTelemetry", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\office\\16.0\\common\\feedback", "kind": "DWord",
+          "values": [ { "name": "enabled", "value": 0 }, { "name": "surveyenabled", "value": 0 } ] },
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\office\\16.0\\osm", "kind": "DWord",
+          "values": [ { "name": "enablelogging", "value": 0 }, { "name": "enableupload", "value": 0 } ] }
+      ]
+    },
+    {
+      "id": "TEL-03", "title": "VS Code : télémétrie coupée", "risk": "vert", "reversible": "oui",
+      "note": "stratégie TelemetryLevel = off (le réglage apparaît verrouillé dans VS Code)",
+      "when": [ "vscodeInstalled" ],
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\VSCode", "name": "TelemetryLevel", "kind": "String", "value": "off" }
+      ]
+    }
+  ]
+}

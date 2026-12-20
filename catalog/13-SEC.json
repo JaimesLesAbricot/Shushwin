@@ -1,0 +1,13 @@
+{
+  "module": "SEC",
+  "title": "Sécurité",
+  "tweaks": [
+    {
+      "id": "SEC-01", "title": "WPBT désactivé (le firmware ne peut plus installer de logiciel dans Windows)", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : sur carte ASUS, c'est ce qui réinstalle Armoury Crate ; Secure Boot, TPM et VBS ne sont pas touchés",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager", "name": "DisableWpbtExecution", "kind": "DWord", "value": 1 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+﻿# WinOptimize - détection du matériel, de Windows et des garde-fous FACEIT.
+
+# Identifiants géographiques Windows (GeoID) des pays de l'Espace économique européen.
+$script:WOEeaGeoIds = @(
+    14, 21, 35, 108, 59, 75, 61, 70, 77, 84, 94, 98, 109, 68, 118, 140, 141, 147, 163, 176,
+    191, 193, 200, 143, 212, 217, 221, 110, 145, 177
+)
+
+function Get-WOSteamLibraries {
+    $libs = @()
+    $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+    if (-not $steam) { return $libs }
+    $steam = $steam -replace '/', '\'
+    $libs += $steam
+    $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
+    if (Test-Path -LiteralPath $vdf) {
+        foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
+            $libs += ($m.Groups[1].Value -replace '\\\\', '\')
+        }
+    }
+    return @($libs | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { $_.TrimEnd('\') } | Sort-Object -Unique)
+}
+
+function Get-WOSystemInfo {
+    $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    $gpus = @(Get-CimInstance Win32_VideoController)
+    $chassis = @((Get-CimInstance Win32_SystemEnclosure).ChassisTypes)
+    $battery = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+    $bios = Get-CimInstance Win32_BIOS
+    $board = Get-CimInstance Win32_BaseBoard
+    $laptopTypes = @(8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32)
+    $isLaptop = ($battery.Count -gt 0) -or (@($chassis | Where-Object { $laptopTypes -contains $_ }).Count -gt 0)
+
+    $region = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\DeviceRegion' -ErrorAction SilentlyContinue).DeviceRegion
+    $selfHost = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\WindowsSelfHost\Applicability' -ErrorAction SilentlyContinue
+    $isInsider = [bool]($selfHost -and ($selfHost.BranchName -or $selfHost.Ring -or ($selfHost.EnablePreviewBuilds -eq 1)))
+
+    $printers = @(Get-Printer -ErrorAction SilentlyContinue | Where-Object {
+            $_.PortName -notmatch '^(nul:|PORTPROMPT:|SHRFAX:|FILE:|XPS|PDF|ONENOTE)' -and
+            $_.DriverName -notmatch 'Print To PDF|XPS Document Writer|OneNote|Shared Fax'
+        })
+
+    $steamLibs = Get-WOSteamLibraries
+    $cs2 = $null
+    foreach ($l in $steamLibs) {
+        $exe = Join-Path $l 'steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe'
+        if (Test-Path -LiteralPath $exe) { $cs2 = $exe; break }
+    }
+
+    $biosDate = $null
+    if ($bios.ReleaseDate) { $biosDate = [datetime]$bios.ReleaseDate }
+
+    return [pscustomobject]@{
+        Build              = [int]$cv.CurrentBuildNumber
+        UBR                = $cv.UBR
+        DisplayVersion     = $cv.DisplayVersion
+        Edition            = $cv.EditionID
+        CpuName            = $cpu.Name.Trim()
+        CpuVendor          = $(if ($cpu.Manufacturer -match 'AMD') { 'AMD' } elseif ($cpu.Manufacturer -match 'Intel') { 'Intel' } else { $cpu.Manufacturer })
+        IsX3D              = ($cpu.Name -match 'X3D')
+        Cores              = $cpu.NumberOfCores
+        Gpus               = @($gpus | ForEach-Object { $_.Name })
+        GpuCount           = $gpus.Count
+        HasNvidia          = (@($gpus | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' }).Count -gt 0)
+        HasAmdGpu          = (@($gpus | Where-Object { $_.Name -match 'AMD|Radeon' }).Count -gt 0)
+        IsLaptop           = $isLaptop
+        RegionGeoId        = $region
+        IsEEA              = ($script:WOEeaGeoIds -contains [int]$region)
+        IsInsider          = $isInsider
+        IsAdmin            = (Test-WOAdmin)
+        HasPhysicalPrinter = ($printers.Count -gt 0)
+        SteamLibraries     = $steamLibs
+        Cs2Exe             = $cs2
+        BiosVersion        = $bios.SMBIOSBIOSVersion
+        BiosDate           = $biosDate
+        Board              = ('{0} {1}' -f $board.Manufacturer, $board.Product).Trim()
+    }
+}
+
+$script:WOInstalledCache = @{}
+
+function Test-WOInstalled {
+    # Logiciel présent dans la liste des programmes installés (résultat gardé en cache).
+    param([string]$Pattern)
+    if (-not $script:WOInstalledCache.ContainsKey($Pattern)) {
+        $script:WOInstalledCache[$Pattern] = (@(Get-WOUninstallEntry $Pattern).Count -gt 0)
+    }
+    return $script:WOInstalledCache[$Pattern]
+}
+
+function Test-WOCondition {
+    param([string]$Name)
+    $s = $script:WOSys
+    switch ($Name) {
+        'desktop' { return (-not $s.IsLaptop) }
+        'laptop' { return $s.IsLaptop }
+        'noNvidiaGpu' { return (-not $s.HasNvidia) }
+        'eea' { return $s.IsEEA }
+        'notInsider' { return (-not $s.IsInsider) }
+        'noPhysicalPrinter' { return (-not $s.HasPhysicalPrinter) }
+        'multiGpu' { return ($s.GpuCount -gt 1) }
+        'cs2Installed' { return [bool]$s.Cs2Exe }
+        'firefoxInstalled' { return (Test-WOInstalled '^Mozilla Firefox') }
+        'officeInstalled' { return (Test-WOInstalled '^(Microsoft 365|Microsoft Office)') }
+        'vscodeInstalled' { return (Test-WOInstalled '^Microsoft Visual Studio Code') }
+        default { return $false }
+    }
+}
+
+$script:WOConditionLabels = @{
+    desktop           = 'PC fixe uniquement'
+    laptop            = 'PC portable uniquement'
+    noNvidiaGpu       = 'sans carte NVIDIA uniquement'
+    eea               = 'région EEE uniquement'
+    notInsider        = 'hors programme Insider uniquement'
+    noPhysicalPrinter = 'sans imprimante uniquement'
+    multiGpu          = 'plusieurs GPU uniquement'
+    cs2Installed      = 'CS2 installé uniquement'
+    firefoxInstalled  = 'Firefox installé uniquement'
+    officeInstalled   = 'Office installé uniquement'
+    vscodeInstalled   = 'VS Code installé uniquement'
+}
+
+function Get-WOConditionLabel {
+    param([string]$Name)
+    if ($script:WOConditionLabels.ContainsKey($Name)) { return $script:WOConditionLabels[$Name] }
+    return $Name
+}
+
+function Get-WOBcdValues {
+    # Lit l'entrée de démarrage courante. Nécessite les droits administrateur ; $null sinon.
+    $out = & bcdedit.exe /enum '{current}' 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $out) { return $null }
+    $values = @{}
+    foreach ($line in $out) {
+        if ($line -match '^([A-Za-z]+)\s+(.+)$') { $values[$Matches[1].ToLower()] = $Matches[2].Trim() }
+    }
+    return $values
+}
+
+function Get-WOGuardChecks {
+    $checks = New-Object System.Collections.ArrayList
+    function Add-Check($Name, $Status, $Detail) {
+        [void]$checks.Add([pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail })
+    }
+    $s = $script:WOSys
+
+    Add-Check 'Droits administrateur' $(if ($s.IsAdmin) { 'OK' } else { 'WARN' }) $(if ($s.IsAdmin) { 'oui' } else { 'non : lecture limitée, application impossible' })
+    Add-Check 'Windows PowerShell 5.1' $(if ($PSVersionTable.PSEdition -eq 'Desktop') { 'OK' } else { 'KO' }) $PSVersionTable.PSVersion.ToString()
+    $lm = $ExecutionContext.SessionState.LanguageMode
+    Add-Check 'Mode de langage complet' $(if ($lm -eq 'FullLanguage') { 'OK' } else { 'KO' }) $lm
+    Add-Check 'Version de Windows' $(if ($s.IsInsider) { 'WARN' } else { 'OK' }) ("{0} {1} (build {2}.{3}){4}" -f $s.Edition, $s.DisplayVersion, $s.Build, $s.UBR, $(if ($s.IsInsider) { ' - Insider : non supporté par FACEIT' } else { ' - canal stable' }))
+
+    $pending = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or
+    (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
+    Add-Check 'Pas de redémarrage en attente' $(if ($pending) { 'WARN' } else { 'OK' }) $(if ($pending) { 'redémarre avant d''appliquer' } else { 'aucun' })
+
+    # Secure Boot
+    $sb = $null
+    try { $sb = Confirm-SecureBootUEFI -ErrorAction Stop } catch {
+        $v = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -ErrorAction SilentlyContinue).UEFISecureBootEnabled
+        if ($null -ne $v) { $sb = ($v -eq 1) }
+    }
+    Add-Check 'Secure Boot (FACEIT)' $(if ($sb -eq $true) { 'OK' } elseif ($sb -eq $false) { 'KO' } else { '?' }) $(if ($null -eq $sb) { 'illisible' } elseif ($sb) { 'actif' } else { 'inactif : FACEIT refusera de se lancer' })
+
+    # TPM
+    $tpm = $null
+    try { $tpm = Get-Tpm -ErrorAction Stop } catch { }
+    if ($tpm -and $null -ne $tpm.TpmPresent) {
+        Add-Check 'TPM 2.0 (FACEIT)' $(if ($tpm.TpmPresent -and $tpm.TpmReady) { 'OK' } else { 'KO' }) ("présent={0}, prêt={1}" -f $tpm.TpmPresent, $tpm.TpmReady)
+    }
+    else { Add-Check 'TPM 2.0 (FACEIT)' '?' 'illisible sans droits administrateur' }
+
+    # VBS / HVCI / DMA
+    $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+    if ($dg) {
+        $vbs = ($dg.VirtualizationBasedSecurityStatus -eq 2)
+        $hvci = (@($dg.SecurityServicesRunning) -contains 2)
+        $dma = (@($dg.AvailableSecurityProperties) -contains 3)
+        Add-Check 'VBS actif (FACEIT)' $(if ($vbs) { 'OK' } else { 'WARN' }) $(if ($vbs) { 'en cours d''exécution' } else { 'inactif : FACEIT peut l''exiger' })
+        Add-Check 'Intégrité de la mémoire (HVCI)' $(if ($hvci) { 'OK' } else { 'WARN' }) $(if ($hvci) { 'active' } else { 'inactive : FACEIT peut l''exiger' })
+        Add-Check 'Protection DMA / IOMMU (FACEIT)' $(if ($dma) { 'OK' } else { 'WARN' }) $(if ($dma) { 'disponible' } else { 'indisponible : activer IOMMU dans le BIOS' })
+    }
+    else { Add-Check 'VBS / HVCI' '?' 'Win32_DeviceGuard illisible' }
+
+    # Démarrage (bcdedit)
+    $bcd = Get-WOBcdValues
+    if ($bcd) {
+        $nx = $bcd['nx']
+        Add-Check 'DEP (nx)' $(if ($nx -match 'AlwaysOff') { 'KO' } else { 'OK' }) $(if ($nx) { $nx } else { 'par défaut' })
+        Add-Check 'Pas de mode test des pilotes' $(if ($bcd['testsigning'] -match 'Yes|Oui') { 'KO' } else { 'OK' }) $(if ($bcd['testsigning']) { $bcd['testsigning'] } else { 'non défini' })
+        Add-Check 'Pas de débogage noyau' $(if ($bcd['debug'] -match 'Yes|Oui') { 'KO' } else { 'OK' }) $(if ($bcd['debug']) { $bcd['debug'] } else { 'non défini' })
+        Add-Check 'Hyperviseur au démarrage' $(if ($bcd['hypervisorlaunchtype'] -match 'Off') { 'KO' } else { 'OK' }) $(if ($bcd['hypervisorlaunchtype']) { $bcd['hypervisorlaunchtype'] } else { 'par défaut' })
+        Add-Check 'Horloge HPET non forcée' $(if ($bcd.ContainsKey('useplatformclock')) { 'WARN' } else { 'OK' }) $(if ($bcd.ContainsKey('useplatformclock')) { 'useplatformclock présent : corrigé par PERF-08' } else { 'non défini' })
+    }
+    else { Add-Check 'Options de démarrage (bcdedit)' '?' 'illisibles sans droits administrateur' }
+
+    # Service FACEIT
+    $fs = @(Get-Service -Name 'FACEIT*' -ErrorAction SilentlyContinue)
+    if ($fs.Count -gt 0) {
+        $bad = @($fs | Where-Object { $_.StartType -eq 'Disabled' })
+        Add-Check 'Service FACEIT' $(if ($bad.Count) { 'KO' } else { 'OK' }) (($fs | ForEach-Object { "$($_.Name)=$($_.StartType)" }) -join ', ')
+    }
+    else { Add-Check 'Service FACEIT' 'INFO' 'non installé' }
+
+    return $checks
+}
+
+function Show-WOGuardChecks {
+    # -Compact : à l'écran, une seule ligne si tout va bien, sinon les seuls points en alerte.
+    # Le journal reçoit toujours la liste complète.
+    param($Checks, [switch]$Compact)
+    $colors = @{ OK = 'Green'; WARN = 'Yellow'; KO = 'Red'; '?' = 'DarkGray'; INFO = 'Gray' }
+    foreach ($c in $Checks) {
+        $line = '  [{0,-4}] {1,-34} {2}' -f $c.Status, $c.Name, $c.Detail
+        if (-not $Compact -or $c.Status -in 'KO', 'WARN') {
+            if ($script:WOVT) {
+                $dot = @{ OK = 'ok'; WARN = 'warn'; KO = 'err'; '?' = 'faint'; INFO = 'dim' }[$c.Status]
+                Write-Host ('  ' + (Ink '● ' $dot) + (Ink $c.Name.PadRight(34) 'text') + (Ink $c.Detail 'dim'))
+            }
+            else { Write-Host $line -ForegroundColor $colors[$c.Status] }
+        }
+        if ($script:WO.LogFile) { Add-Content -LiteralPath $script:WO.LogFile -Value $line -Encoding UTF8 }
+    }
+    if ($Compact -and -not @($Checks | Where-Object { $_.Status -in 'KO', 'WARN' }).Count) {
+        if ($script:WOVT) { Write-Host ('  ' + (Ink '● ' 'ok') + (Ink 'Garde-fous conformes' 'text') + (Ink (' · {0} vérifications, FACEIT compris' -f @($Checks).Count) 'dim')) }
+        else { Write-Host ("  Garde-fous : tout est conforme ({0} vérifications, FACEIT compris)" -f @($Checks).Count) -ForegroundColor Green }
+    }
+}
+
+function Show-WOSystemSummary {
+    param([switch]$FileOnly)
+    $s = $script:WOSys
+    Write-WOLog ("Machine : {0} | {1} | {2}" -f $s.Board, $s.CpuName, ($s.Gpus -join ' + ')) INFO -FileOnly:$FileOnly
+    Write-WOLog ("Type : {0} | Région EEE : {1} | Imprimante physique : {2}" -f $(if ($s.IsLaptop) { 'portable' } else { 'fixe' }), $(if ($s.IsEEA) { 'oui' } else { 'non' }), $(if ($s.HasPhysicalPrinter) { 'oui' } else { 'non' })) INFO -FileOnly:$FileOnly
+    if ($s.SteamLibraries.Count) { Write-WOLog ("Bibliothèques Steam : {0}" -f ($s.SteamLibraries -join ' ; ')) INFO -FileOnly:$FileOnly }
+}

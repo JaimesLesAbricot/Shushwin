@@ -1,0 +1,24 @@
+{
+  "module": "DRV",
+  "title": "Pilotes et BIOS",
+  "tweaks": [
+    {
+      "id": "DRV-01", "title": "Rapport pilotes", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportDrivers" } ]
+    },
+    {
+      "id": "DRV-02", "title": "Rapport BIOS", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportBios" } ]
+    },
+    {
+      "id": "DRV-03", "title": "Rapport stabilité (30 derniers jours)", "risk": "vert", "reversible": "oui",
+      "note": "erreurs matérielles WHEA, écrans bleus, arrêts brutaux, plantages du pilote graphique et de CS2 : à relancer après avoir activé EXPO",
+      "actions": [ { "type": "report", "name": "ReportStability" } ]
+    },
+    {
+      "id": "DRV-04", "title": "Rapport santé des SSD", "risk": "vert", "reversible": "oui",
+      "note": "état, usure, température, erreurs, firmware, TRIM et espace libre (détails complets en admin)",
+      "actions": [ { "type": "report", "name": "ReportSsd" } ]
+    }
+  ]
+}

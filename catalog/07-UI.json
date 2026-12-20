@@ -1,0 +1,70 @@
+{
+  "module": "UI",
+  "title": "Interface et Explorateur",
+  "tweaks": [
+    {
+      "id": "UI-01", "title": "Extensions de fichiers visibles", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideFileExt", "kind": "DWord", "value": 0 } ]
+    },
+    {
+      "id": "UI-02", "title": "Fichiers cachés visibles", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Hidden", "kind": "DWord", "value": 1 } ]
+    },
+    {
+      "id": "UI-03", "title": "Explorateur ouvert sur Ce PC", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LaunchTo", "kind": "DWord", "value": 1 } ]
+    },
+    {
+      "id": "UI-04", "title": "Bouton Vue des tâches masqué", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowTaskViewButton", "kind": "DWord", "value": 0 } ]
+    },
+    {
+      "id": "UI-05", "title": "Recherche de la barre des tâches en icône", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "SearchboxTaskbarMode", "kind": "DWord", "value": 1 } ]
+    },
+    {
+      "id": "UI-06", "title": "Terminer la tâche au clic droit sur la barre des tâches", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings", "name": "TaskbarEndTask", "kind": "DWord", "value": 1 } ]
+    },
+    {
+      "id": "UI-07", "title": "Mode sombre système et applis", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "kind": "DWord",
+          "values": [ { "name": "AppsUseLightTheme", "value": 0 }, { "name": "SystemUsesLightTheme", "value": 0 } ] }
+      ]
+    },
+    {
+      "id": "UI-08", "title": "Fichiers récents et dossiers fréquents masqués", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer", "kind": "DWord",
+          "values": [ { "name": "ShowRecent", "value": 0 }, { "name": "ShowFrequent", "value": 0 } ] }
+      ]
+    },
+    {
+      "id": "UI-09", "title": "Galerie et Accueil retirés du volet de navigation", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}", "name": "System.IsPinnedToNameSpaceTree", "kind": "DWord", "value": 0 },
+        { "type": "registry", "path": "HKCU:\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}", "name": "System.IsPinnedToNameSpaceTree", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "UI-10", "title": "Barre des tâches alignée à gauche", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarAl", "kind": "DWord", "value": 0 } ]
+    },
+    {
+      "id": "UI-11", "title": "Menus et infobulles sans délai (400 ms -> 20 ms)", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : effet à la prochaine ouverture de session",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Control Panel\\Desktop", "name": "MenuShowDelay", "kind": "String", "value": "20" },
+        { "type": "registry", "path": "HKCU:\\Control Panel\\Mouse", "name": "MouseHoverTime", "kind": "String", "value": "20" }
+      ]
+    },
+    {
+      "id": "UI-12", "title": "Programmes de démarrage lancés sans délai", "risk": "vert", "reversible": "oui",
+      "note": "repris d'AtlasOS : Windows n'attend plus avant de lancer les programmes au démarrage",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize", "name": "StartupDelayInMSec", "kind": "DWord", "value": 0 }
+      ]
+    }
+  ]
+}

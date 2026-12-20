@@ -1,0 +1,366 @@
+﻿<#
+.SYNOPSIS
+    WinOptimize : optimisation de Windows 11 par profils, avec simulation, sauvegarde et annulation.
+
+.DESCRIPTION
+    Sans paramètre : menu interactif.
+    Exemples :
+      .\Start.ps1 -Profil Complet -DryRun                 Simulation du profil Complet
+      .\Start.ps1 -Profil Complet -Module PRIV,IA          Application des modules PRIV et IA du profil Complet
+      .\Start.ps1 -Id PERF-01,UI-07 -DryRun                Simulation de deux réglages précis
+      .\Start.ps1 -Report                                  Rapport système et garde-fous
+      .\Start.ps1 -Apps -AppCategory Jeu -DryRun           Applis winget de la catégorie Jeu
+      .\Start.ps1 -Rollback .\backups\20261219-153000      Annulation d'une exécution
+      .\Start.ps1 -Check                                   État des optimisations : en place, défaites, jamais appliquées
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Prudent', 'Complet')]
+    [string]$Profil,
+    [string[]]$Module,
+    [string[]]$Id,
+    [switch]$DryRun,
+    [switch]$Report,
+    [switch]$Apps,
+    [string[]]$AppCategory,
+    [string]$Rollback,
+    [switch]$Yes,
+    [switch]$NoDefaultUser,
+    [switch]$NoRestorePoint,
+    [switch]$FromMenu,
+    [switch]$Check,
+    [switch]$Elevated
+)
+
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$script:WOStartPath = $PSCommandPath
+$script:BoundParams = @{} + $PSBoundParameters
+
+# Les listes passées par « powershell -File » arrivent en une seule chaîne : on les redécoupe.
+function Split-WOList([string[]]$List) { return @($List | ForEach-Object { $_ -split '[,; ]' } | Where-Object { $_ } | ForEach-Object { $_.Trim().ToUpper() }) }
+$Module = Split-WOList $Module
+$Id = Split-WOList $Id
+$AppCategory = @($AppCategory | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { $_.Trim() })
+
+# ---------------------------------------------------------------- Relance (Windows PowerShell 5.1, administrateur)
+# Le menu tourne sans droits dans la fenêtre courante ; seules les opérations qui modifient le PC
+# (application, annulation, installation en ligne de commande) demandent l'accord administrateur.
+
+function Get-WORelaunchArgs {
+    $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+    foreach ($kv in $script:BoundParams.GetEnumerator()) {
+        if ($kv.Key -eq 'Elevated') { continue }
+        $v = $kv.Value
+        if ($v -is [switch]) { if ($v.IsPresent) { $list += "-$($kv.Key)" } }
+        elseif ($v -is [array]) { if ($v.Count) { $list += "-$($kv.Key)"; $list += ('"' + ($v -join ',') + '"') } }
+        else { $list += "-$($kv.Key)"; $list += "`"$v`"" }
+    }
+    $list += '-Elevated'
+    return $list
+}
+
+$winPs = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$menuMode = -not ($Profil -or $Module.Count -or $Id.Count -or $Report -or $Apps -or $Rollback -or $Check)
+$readOnly = $menuMode -or $DryRun -or $Report -or $Check
+
+if ($PSVersionTable.PSEdition -ne 'Desktop') {
+    Write-Host 'WinOptimize doit tourner sous Windows PowerShell 5.1 : relance...' -ForegroundColor Yellow
+    $verb = if ($isAdmin -or $readOnly) { 'Open' } else { 'RunAs' }
+    Start-Process -FilePath $winPs -ArgumentList (Get-WORelaunchArgs) -Verb $verb
+    exit
+}
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Host "Mode de langage restreint ($($ExecutionContext.SessionState.LanguageMode)) : WinOptimize ne peut pas fonctionner ici." -ForegroundColor Red
+    exit 1
+}
+if (-not $isAdmin -and -not $readOnly) {
+    Write-Host 'Droits administrateur nécessaires : relance en administrateur...' -ForegroundColor Yellow
+    try { Start-Process -FilePath $winPs -ArgumentList (Get-WORelaunchArgs) -Verb RunAs }
+    catch { Write-Host 'Élévation refusée.' -ForegroundColor Red }
+    exit
+}
+
+# ---------------------------------------------------------------- Chargement
+
+. (Join-Path $root 'core\Common.ps1')
+. (Join-Path $root 'core\Style.ps1')
+. (Join-Path $root 'core\Detect.ps1')
+. (Join-Path $root 'core\Engine.ps1')
+. (Join-Path $root 'core\Custom.ps1')
+. (Join-Path $root 'core\Menu.ps1')
+
+$script:WO.Root = $root
+$script:WO.Yes = [bool]$Yes
+$script:WO.NoDefaultUser = [bool]$NoDefaultUser
+$script:WO.Interactive = [Environment]::UserInteractive -and -not $Yes
+
+$null = Enable-WOVirtualTerminal
+$script:WOSys = Get-WOSystemInfo
+
+function Get-WOCatalog {
+    $all = @()
+    foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $root 'catalog') -Filter '*.json' | Sort-Object Name)) {
+        $m = Read-WOJson $f.FullName
+        foreach ($t in $m.tweaks) {
+            $t | Add-Member -NotePropertyName module -NotePropertyValue $m.module -Force
+            $t | Add-Member -NotePropertyName moduleTitle -NotePropertyValue $m.title -Force
+            $all += $t
+        }
+    }
+    return $all
+}
+
+function Get-WOProfileIds([string]$Name) {
+    return @((Read-WOJson (Join-Path $root "profiles\$Name.json")).tweaks)
+}
+
+function Select-WOTweaks {
+    param($Catalog, [string]$ProfileName, [string[]]$Modules, [string[]]$Ids)
+    $sel = $Catalog
+    if ($Ids.Count) {
+        $unknown = @($Ids | Where-Object { @($Catalog.id) -notcontains $_ })
+        if ($unknown.Count) { Write-WOLog "Réglages inconnus ignorés : $($unknown -join ', ')" WARN }
+        return @($Catalog | Where-Object { $Ids -contains $_.id })
+    }
+    if (-not $ProfileName -and $Modules.Count) { $ProfileName = 'Complet' }
+    if ($ProfileName) {
+        $ids = Get-WOProfileIds $ProfileName
+        $sel = @($sel | Where-Object { $ids -contains $_.id })
+    }
+    if ($Modules.Count) { $sel = @($sel | Where-Object { $Modules -contains $_.module }) }
+    return @($sel)
+}
+
+function New-WOSession {
+    param([string]$Kind)
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $dir = Join-Path $root "backups\$stamp-$Kind"
+    $null = New-Item -ItemType Directory -Path (Join-Path $dir 'registry') -Force
+    $script:WO.BackupDir = $dir
+    $script:WO.LogFile = Join-Path $dir 'journal.log'
+    foreach ($k in @($script:WO.Stats.Keys)) { $script:WO.Stats[$k] = 0 }
+    $script:WO.RebootNeeded = $false
+}
+
+function Show-WOStats {
+    $s = $script:WO.Stats
+    if ($script:WO.DryRun) {
+        Write-WOLog ("Bilan simulation : {0} changement(s) prévu(s), {1} déjà en place ou ignoré(s), {2} erreur(s), {3} refusé(s)" -f $s.Simulated, $s.Skipped, $s.Failed, $s.Refused) TITLE
+    }
+    else {
+        Write-WOLog ("Bilan : {0} appliqué(s), {1} déjà en place ou ignoré(s), {2} échec(s), {3} refusé(s)" -f $s.Applied, $s.Skipped, $s.Failed, $s.Refused) TITLE
+    }
+    Write-WOLog "Journal : $($script:WO.LogFile)" INFO
+}
+
+function Test-WOBlockingChecks {
+    param($Checks)
+    $blocking = @($Checks | Where-Object { $_.Status -eq 'KO' -and $_.Name -in 'Windows PowerShell 5.1', 'Mode de langage complet' })
+    return ($blocking.Count -eq 0)
+}
+
+function Start-WORun {
+    # -FromMenu : l'écran de bilan a déjà servi de confirmation et montré la machine ; affichage réduit.
+    param([object[]]$Tweaks, [bool]$Simulate, [switch]$FromMenu)
+    if ($Tweaks.Count -eq 0) { Write-Host '  Aucun réglage sélectionné.' -ForegroundColor Yellow; return }
+    $script:WO.DryRun = $Simulate
+    New-WOSession $(if ($Simulate) { 'simulation' } else { 'application' })
+    Write-WOLog "WinOptimize - $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly:$FromMenu
+    Show-WOSystemSummary -FileOnly:$FromMenu
+    Write-WOLog 'Garde-fous :' TITLE -FileOnly:$FromMenu
+    $checks = Get-WOGuardChecks
+    Show-WOGuardChecks $checks -Compact:$FromMenu
+    if (-not (Test-WOBlockingChecks $checks)) { Write-WOLog 'Vérification bloquante en échec : arrêt.' ERR; return }
+
+    if (-not $Simulate) {
+        if (-not $script:WOSys.IsAdmin) { Write-WOLog 'Application impossible sans droits administrateur.' ERR; return }
+        if (-not $FromMenu -and -not (Confirm-WO "Appliquer $($Tweaks.Count) réglage(s) sur ce PC")) { Write-WOLog 'Annulé par l''utilisateur.' WARN; return }
+        if (-not $NoRestorePoint) {
+            if (-not (New-WORestorePoint)) {
+                if (-not (Confirm-WO 'Continuer sans point de restauration (la sauvegarde fine reste active)')) { Write-WOLog 'Arrêt : pas de point de restauration.' WARN; return }
+            }
+        }
+        Export-WORegistryBackup $Tweaks
+        New-WORollbackScript
+    }
+
+    try { Invoke-WOTweaks $Tweaks }
+    finally { Dismount-WODefaultHive }
+
+    Show-WOStats
+    if (-not $Simulate) {
+        if ($script:WO.Stats.Applied -gt 0) {
+            Write-WOLog "Pour tout annuler : $(Join-Path $script:WO.BackupDir 'Rollback.ps1')" INFO
+            Write-WOLog 'Déconnecte-toi ou redémarre pour que tous les réglages prennent effet.' WARN
+        }
+        else { Remove-Item -LiteralPath (Join-Path $script:WO.BackupDir 'Rollback.ps1') -ErrorAction SilentlyContinue }
+        if ($script:WO.RebootNeeded) { Write-WOLog 'Un redémarrage est nécessaire.' WARN }
+    }
+}
+
+function Invoke-WOElevated {
+    # Lance Start.ps1 en administrateur dans une fenêtre à part et attend la fin. $true si elle a pu démarrer.
+    param([string[]]$Arguments)
+    $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script:WOStartPath`"") + $Arguments + @('-Elevated')
+    Write-Host ''
+    Write-Host '  Windows va demander l''accord administrateur ; l''opération s''ouvre dans une fenêtre à part.' -ForegroundColor Yellow
+    try {
+        $null = Start-Process -FilePath $winPs -ArgumentList $list -Verb RunAs -Wait -PassThru
+        return $true
+    }
+    catch {
+        Write-Host '  Accord administrateur refusé : rien n''a été modifié.' -ForegroundColor Red
+        return $false
+    }
+}
+
+function Start-WOReport {
+    # Collecte chaque rapport sous forme de lignes, puis les met en page par section, avec un bilan à la fin.
+    # -Screen : appelé depuis le menu (l'en-tête est déjà affiché).
+    param([switch]$Screen)
+    $script:WO.DryRun = $true
+    New-WOSession 'rapport'
+    if (-not $Screen) { Write-WOLog "WinOptimize - rapport du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE }
+    else { Write-WOLog "WinOptimize - rapport du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly }
+    $plan = @(
+        @{ Title = 'Machine'; Reports = @('ReportMachine') },
+        @{ Title = 'FACEIT et garde-fous'; Reports = @('__guard') },
+        @{ Title = 'Pilotes et BIOS'; Reports = @('ReportDrivers', 'ReportNvidiaLeftovers', 'ReportBios', 'ReportHags') },
+        @{ Title = 'Stabilité · 30 derniers jours'; Reports = @('ReportStability') },
+        @{ Title = 'Stockage'; Reports = @('ReportSsd') },
+        @{ Title = 'Réseau'; Reports = @('ReportNetwork', 'ReportVirtualAdapters') },
+        @{ Title = 'Jeu'; Reports = @('ReportCs2Advice') }
+    )
+    $guardLevel = @{ OK = 'OK'; WARN = 'WARN'; KO = 'ERR'; '?' = 'SKIP'; INFO = 'INFO' }
+    $sections = @()
+    Write-Host ''
+    try {
+        for ($i = 0; $i -lt $plan.Count; $i++) {
+            Show-WOScanProgress $i $plan.Count ([pscustomobject]@{ id = 'Rapport'; title = $plan[$i].Title })
+            $script:WOReportRows = New-Object System.Collections.ArrayList
+            if ($script:WO.LogFile) { Add-Content -LiteralPath $script:WO.LogFile -Value ('{0} [TITLE] {1}' -f (Get-Date -Format 'HH:mm:ss'), $plan[$i].Title) -Encoding UTF8 }
+            foreach ($n in $plan[$i].Reports) {
+                if ($n -eq '__guard') {
+                    foreach ($c in @(Get-WOGuardChecks)) {
+                        $lvl = $guardLevel[[string]$c.Status]
+                        if ($c.Name -eq 'Droits administrateur') { $lvl = if ($script:WOSys.IsAdmin) { 'OK' } else { 'SKIP' } }
+                        $detail = if ($c.Status -eq '?') { 'lisible seulement en admin' } else { $c.Detail }
+                        Write-WOItem $c.Name $detail $lvl
+                    }
+                    continue
+                }
+                try { & $script:WOCustom[$n].Report $null }
+                catch { Write-WOItem $n "erreur : $($_.Exception.Message)" WARN }
+            }
+            $sections += [pscustomobject]@{ Title = $plan[$i].Title; Rows = @($script:WOReportRows) }
+        }
+    }
+    finally {
+        $script:WOReportRows = $null
+        Show-WOScanProgress -Done
+    }
+
+    $labelW = [Math]::Min(32, (@($sections | ForEach-Object { $_.Rows } | Where-Object { -not $_.Sub } | ForEach-Object { $_.Label.Length }) | Measure-Object -Maximum).Maximum)
+    foreach ($sec in $sections) { Write-WOReportSection $sec.Title $sec.Rows $labelW }
+
+    # Bilan : tous les points à surveiller regroupés, visibles sans remonter.
+    $alerts = @(foreach ($sec in $sections) { foreach ($r in $sec.Rows) { if ($r.Level -in 'WARN', 'ERR') { [pscustomobject]@{ Section = $sec.Title; Row = $r } } } })
+    Write-WOSection 'Bilan'
+    Write-Host ''
+    if ($alerts.Count) {
+        Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink ('{0} point(s) à surveiller' -f $alerts.Count) 'warn!'))
+        Write-Host ''
+        $w = Get-WOWidth
+        foreach ($al in $alerts) {
+            $txt = '{0} · {1}' -f $al.Row.Label, $al.Row.Value
+            Write-Host ('     ' + (Ink '• ' 'warn') + (Ink (Format-WOFit $txt ($w - 40)) 'text') + (Ink ('  ' + $al.Section) 'faint'))
+        }
+    }
+    else { Write-Host ('  ' + (Ink '✓ ' 'ok!') + (Ink 'Rien à signaler : tout est en ordre.' 'ok')) }
+    Write-Host ''
+    Write-Host ('  ' + (Ink 'Journal  ' 'faint') + (Ink $script:WO.LogFile 'dim'))
+}
+
+function Start-WOCheck {
+    # Vérification en ligne de commande (lecture seule) ; le menu a son propre écran (touche V).
+    $script:WO.DryRun = $true
+    New-WOSession 'verification'
+    Write-WOLog "WinOptimize - vérification du $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE
+    $statuses = @(Get-WOStatusScan (Get-WOCheckTweaks (Get-WOCatalog)))
+    $r = Save-WOCheckResult $statuses
+    $c = Get-WOCounts $statuses
+    Write-WOLog ('{0} en place, {1} à faire, {2} non concernés, {3} lecture seule' -f $c.done, $c.todo, $c.skip, $c.info) INFO
+    if ($r.First) { Write-WOLog 'Première vérification : référence enregistrée. Les suivantes signaleront ce qui aura été défait.' INFO }
+    foreach ($st in $statuses) {
+        if ($r.Drift -contains $st.Tweak.id) { Write-WOLog "  défait : $($st.Tweak.id)  $($st.Tweak.title)" WARN }
+    }
+    foreach ($st in $statuses) {
+        if ($st.State -eq 'todo' -and $r.Drift -notcontains $st.Tweak.id) { Write-WOLog "  pas encore appliqué : $($st.Tweak.id)  $($st.Tweak.title)" SIM }
+        elseif ($st.State -eq 'unknown') { Write-WOLog "  à vérifier en admin : $($st.Tweak.id)  $($st.Tweak.title)" SKIP }
+    }
+    if ($r.Drift.Count) { Write-WOLog ('Pour réappliquer : .\Start.ps1 -Id {0}' -f ($r.Drift -join ',')) INFO }
+    Write-WOLog "Journal : $($script:WO.LogFile)" INFO
+}
+
+function Start-WOApps {
+    param([string[]]$Categories, [bool]$Simulate)
+    $script:WO.DryRun = $Simulate
+    New-WOSession $(if ($Simulate) { 'apps-simulation' } else { 'apps' })
+    $cfg = Read-WOJson (Join-Path $root 'apps\winget.json')
+    $cats = @($cfg.categories | Where-Object { $Categories.Count -eq 0 -or $Categories -contains $_.name })
+    Write-WOLog ("Applications winget : {0}" -f $(if ($Simulate) { 'vérification, rien n''est installé' } else { 'installation' })) TITLE
+    foreach ($c in $cats) {
+        Write-WOLog $c.name STEP
+        foreach ($app in $c.apps) {
+            try {
+                if ((Invoke-WOWinget @('list', '--id', $app.id, '-e')) -eq 0) {
+                    Write-WOLog "  déjà installé : $($app.name)" SKIP; $script:WO.Stats.Skipped++; continue
+                }
+                if ($Simulate) { Write-WOLog "  installerait : $($app.name) ($($app.id))" SIM; $script:WO.Stats.Simulated++; continue }
+                Write-WOLog "  installation : $($app.name)..." INFO
+                $code = Invoke-WOWinget @('install', '--id', $app.id, '-e', '--silent', '--accept-package-agreements')
+                if ($code -eq 0) { Write-WOLog "  installé : $($app.name)" OK; $script:WO.Stats.Applied++ }
+                else { Write-WOLog "  échec : $($app.name) (winget code $code)" ERR; $script:WO.Stats.Failed++ }
+            }
+            catch { Write-WOLog "  échec : $($app.name) : $($_.Exception.Message)" ERR; $script:WO.Stats.Failed++ }
+        }
+    }
+    foreach ($x in $cfg.excluded) { Write-WOLog "  exclu volontairement : $($x.name) ($($x.reason))" SKIP }
+    Show-WOStats
+}
+
+function Start-WORollbackSession {
+    param([string]$Dir)
+    $Dir = (Resolve-Path -LiteralPath $Dir).Path
+    $script:WO.DryRun = $false
+    $script:WO.BackupDir = $Dir
+    $script:WO.LogFile = Join-Path $Dir 'annulation.log'
+    if (-not (Confirm-WO "Annuler les modifications enregistrées dans $Dir")) { return }
+    Invoke-WORollback $Dir
+    Write-WOLog ("Bilan annulation : {0} restauré(s), {1} échec(s)" -f $script:WO.Stats.Applied, $script:WO.Stats.Failed) TITLE
+    Write-WOLog 'Redémarre pour terminer l''annulation.' WARN
+}
+
+# ---------------------------------------------------------------- Point d'entrée
+
+try {
+    if ($Check) { Start-WOCheck }
+    elseif ($Rollback) { Start-WORollbackSession $Rollback }
+    elseif ($Report) { Start-WOReport }
+    elseif ($Apps) { Start-WOApps $AppCategory ([bool]$DryRun) }
+    elseif (-not $menuMode) {
+        $selected = Select-WOTweaks (Get-WOCatalog) $Profil $Module $Id
+        Start-WORun $selected ([bool]$DryRun) -FromMenu:$FromMenu
+    }
+    else { Start-WOMenu }
+}
+catch {
+    Write-Host "Erreur inattendue : $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray
+}
+finally {
+    if (Get-Command Dismount-WODefaultHive -ErrorAction SilentlyContinue) { Dismount-WODefaultHive }
+    if ($Elevated -and -not $menuMode) { Write-Host ''; $null = Read-Host '  Terminé. Entrée pour fermer cette fenêtre et revenir au menu' }
+}

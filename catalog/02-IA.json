@@ -1,0 +1,86 @@
+{
+  "module": "IA",
+  "title": "IA, pubs et suggestions",
+  "tweaks": [
+    {
+      "id": "IA-01", "title": "Recall retiré", "risk": "vert", "reversible": "oui", "reboot": true,
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "name": "AllowRecallEnablement", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "IA-02", "title": "Analyse IA et Click to Do coupés", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "kind": "DWord",
+          "values": [ { "name": "DisableAIDataAnalysis", "value": 1 }, { "name": "DisableClickToDo", "value": 1 } ] }
+      ]
+    },
+    {
+      "id": "IA-03", "title": "Copilot désinstallé", "risk": "vert", "reversible": "partiel",
+      "actions": [ { "type": "appx", "names": [ "Microsoft.Copilot", "Microsoft.Windows.Ai.Copilot.Provider" ] } ]
+    },
+    {
+      "id": "IA-04", "title": "Touche Copilot", "risk": "vert", "reversible": "oui",
+      "actions": [ { "type": "report", "name": "ReportCopilotKey" } ]
+    },
+    {
+      "id": "IA-05", "title": "IA de Paint coupée", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "kind": "DWord",
+          "values": [ { "name": "DisableCocreator", "value": 1 }, { "name": "DisableGenerativeFill", "value": 1 }, { "name": "DisableImageCreator", "value": 1 } ] }
+      ]
+    },
+    {
+      "id": "IA-06", "note": "la stratégie Widgets est verrouillée par Windows : à faire dans gpedit.msc, démarche dans le menu (touche W)", "title": "Widgets retirés", "risk": "vert", "reversible": "partiel",
+      "actions": [
+        { "type": "script", "name": "WidgetsPolicy" },
+        { "type": "appx", "names": [ "MicrosoftWindows.Client.WebExperience", "Microsoft.WidgetsPlatformRuntime" ] }
+      ]
+    },
+    {
+      "id": "IA-07", "title": "Résultats Bing dans Démarrer coupés", "risk": "orange", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer", "name": "DisableSearchBoxSuggestions", "kind": "DWord", "value": 1 },
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "BingSearchEnabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "IA-08", "title": "« Points forts » de la recherche coupés", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "name": "EnableDynamicContentInWSB", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "IA-09", "title": "Pubs et suggestions (Démarrer, Paramètres, écran verrouillé)", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "kind": "DWord",
+          "values": [
+            { "name": "SilentInstalledAppsEnabled", "value": 0 },
+            { "name": "SystemPaneSuggestionsEnabled", "value": 0 },
+            { "name": "SubscribedContent-338388Enabled", "value": 0 },
+            { "name": "SubscribedContent-338389Enabled", "value": 0 },
+            { "name": "SubscribedContent-353694Enabled", "value": 0 },
+            { "name": "SubscribedContent-353696Enabled", "value": 0 }
+          ] }
+      ]
+    },
+    {
+      "id": "IA-10", "title": "Recommandations Démarrer coupées", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_IrisRecommendations", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "IA-11", "title": "Astuces et « terminer la configuration » coupés", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement", "name": "ScoobeSystemSettingEnabled", "kind": "DWord", "value": 0 }
+      ]
+    },
+    {
+      "id": "IA-12", "title": "Bouton Copilot de la barre des tâches masqué", "risk": "vert", "reversible": "oui",
+      "actions": [
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowCopilotButton", "kind": "DWord", "value": 0 }
+      ]
+    }
+  ]
+}
