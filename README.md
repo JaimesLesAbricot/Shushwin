@@ -8,7 +8,7 @@ Pensée pour le jeu compétitif sous FACEIT, sans jamais toucher à ce que l'ant
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
 ![FACEIT compatible](https://img.shields.io/badge/FACEIT-compatible-FF5500?style=for-the-badge&logo=faceit&logoColor=white)
-![Version 1.1.1](https://img.shields.io/badge/version-1.1.1-C792EA?style=for-the-badge)
+![Version 1.1.2](https://img.shields.io/badge/version-1.1.2-C792EA?style=for-the-badge)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-2EA44F?style=for-the-badge)
 
 [Installer](#installation) · [Le menu](#menu) · [Ce qui est optimisé](#reglages) · [Sécurité](#securite) · [Tests](#tests) · [Ligne de commande](#cli)
