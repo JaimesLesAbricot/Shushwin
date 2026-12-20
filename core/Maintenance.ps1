@@ -100,10 +100,10 @@ function Split-WOCheckStatuses {
 
 # ================================================================ Sauvegardes : inventaire et purge
 
-# Seuls ces types de dossiers peuvent être purgés : ce sont des journaux en lecture seule.
+# Seuls ces types de dossiers peuvent être purgés : ce sont des journaux (un nettoyage ne s'annule pas).
 # Les dossiers « application » (état d'origine, Rollback.ps1, réglages annulés lus par la vérification)
 # et « apps » (installations winget) ne sont jamais supprimés.
-$script:WOPurgeableKinds = @('simulation', 'rapport', 'verification', 'apps-simulation')
+$script:WOPurgeableKinds = @('simulation', 'rapport', 'verification', 'apps-simulation', 'nettoyage')
 $script:WOBackupKindLabels = [ordered]@{
     'application'     = 'Applications (annulables)'
     'apps'            = 'Installations winget'
@@ -111,6 +111,7 @@ $script:WOBackupKindLabels = [ordered]@{
     'apps-simulation' = 'Simulations winget'
     'rapport'         = 'Rapports'
     'verification'    = 'Vérifications'
+    'nettoyage'       = 'Nettoyages'
 }
 
 function Get-WOBackupInventory {

@@ -508,7 +508,8 @@ $script:WOCustom['CleanTemp'] = @{
 $script:WOCustom['CleanUpdateCache'] = @{
     Describe  = { param($a) "cache de téléchargement Windows Update ($(Format-WOSize (Get-WOFolderSize @(Join-Path $env:SystemRoot 'SoftwareDistribution\Download'))))" }
     Get       = { param($a) return @{ size = (Get-WOFolderSize @(Join-Path $env:SystemRoot 'SoftwareDistribution\Download')) } }
-    IsDesired = { param($a, $s) return ($s.size -lt 5MB) }
+    # Sous 100 Mo, arrêter Windows Update pour vider son cache ne vaut pas la peine.
+    IsDesired = { param($a, $s) return ($s.size -lt 100MB) }
     Apply     = {
         param($a)
         $dl = Join-Path $env:SystemRoot 'SoftwareDistribution\Download'
@@ -518,15 +519,31 @@ $script:WOCustom['CleanUpdateCache'] = @{
     }
 }
 
+# DISM ne trouve du nouveau qu'après des mises à jour : relancé au plus tous les 30 jours. La date du dernier
+# passage réussi est gardée dans backups\dism.json (Windows lance aussi ce nettoyage de lui-même, sans le dire).
+$script:WODismEvery = 30
+
+function Get-WODismLast {
+    $f = Join-Path $script:WO.Root 'backups\dism.json'
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    try { return [datetime](Read-WOJson $f).last } catch { return $null }
+}
+
 $script:WOCustom['ComponentCleanup'] = @{
-    Describe  = { param($a) 'nettoyage des composants Windows obsolètes (DISM /StartComponentCleanup, plusieurs minutes)' }
-    Get       = { param($a) return @{ done = $false } }
-    IsDesired = { param($a, $s) return $false }
+    Describe  = {
+        param($a)
+        $last = Get-WODismLast
+        $when = if ($last) { ', dernier passage le ' + $last.ToString('dd/MM/yyyy') } else { '' }
+        "nettoyage des composants Windows obsolètes (DISM /StartComponentCleanup, plusieurs minutes$when)"
+    }
+    Get       = { param($a) return @{ last = (Get-WODismLast) } }
+    IsDesired = { param($a, $s) return ($s.last -and ((Get-Date) - [datetime]$s.last).TotalDays -lt $script:WODismEvery) }
     Apply     = {
         param($a)
         Write-WOLog '  DISM en cours, cela peut prendre plusieurs minutes...' INFO
         $null = & dism.exe /Online /Cleanup-Image /StartComponentCleanup /NoRestart
         if ($LASTEXITCODE -ne 0) { throw "DISM a échoué (code $LASTEXITCODE)" }
+        Save-WOJson -Object ([ordered]@{ last = (Get-Date -Format s) }) -Path (Join-Path $script:WO.Root 'backups\dism.json')
     }
 }
 
@@ -580,14 +597,17 @@ $script:WOCustom['CleanDeliveryOptimization'] = @{
 }
 
 function Get-WOOldDrivers {
-    # Pilotes tiers du magasin de pilotes en plusieurs versions : toutes sauf la plus récente.
-    # Regroupés par fichier .inf d'origine, fournisseur et classe.
+    # Pilotes tiers du magasin de pilotes en plusieurs versions : toutes sauf la plus récente, et sauf celles
+    # qu'un périphérique utilise (Windows refuse de les retirer : sans ce filtre, le nettoyage restait « à faire »
+    # pour toujours). Regroupés par fichier .inf d'origine, fournisseur et classe.
     $all = @(Get-WindowsDriver -Online -ErrorAction Stop)
+    $inUse = @(Get-CimInstance Win32_PnPSignedDriver -Property InfName -ErrorAction SilentlyContinue | ForEach-Object { $_.InfName } | Where-Object { $_ } | ForEach-Object { $_.ToLower() })
     $old = @()
     foreach ($g in ($all | Group-Object { '{0}|{1}|{2}' -f (Split-Path $_.OriginalFileName -Leaf), $_.ProviderName, $_.ClassName })) {
         if ($g.Count -lt 2) { continue }
         $sorted = @($g.Group | Sort-Object @{ Expression = { try { [version]$_.Version } catch { [version]'0.0' } } }, @{ Expression = { $_.Date } } -Descending)
         foreach ($d in $sorted[1..($sorted.Count - 1)]) {
+            if ($inUse -contains ([string]$d.Driver).ToLower()) { continue }
             $old += [pscustomobject]@{ inf = $d.Driver; name = (Split-Path $d.OriginalFileName -Leaf); provider = $d.ProviderName; version = $d.Version }
         }
     }

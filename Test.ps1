@@ -328,6 +328,26 @@ Test-Case 'Illisible sans admin : ni à faire, ni défait, ni retiré de la réf
     Assert-True ((Get-WOCleanupGain $cl[0]) -eq '≈ 5 Mo' -and (Get-WOCleanupGain $cl[2]) -eq 'à lire en admin') 'gain des nettoyages'
 }
 
+Test-Case 'DISM : proposé sans passage connu ou après 30 jours, pas entre les deux' {
+    $sandbox = Join-Path $env:TEMP ('Shushwin-Test-' + [guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Path (Join-Path $sandbox 'backups') -Force
+    $saved = $script:WO.Root
+    $h = $script:WOCustom['ComponentCleanup']
+    try {
+        $script:WO.Root = $sandbox
+        Assert-True (-not (& $h.IsDesired $null (& $h.Get $null))) 'sans passage connu, DISM devrait être proposé'
+        $f = Join-Path $sandbox 'backups\dism.json'
+        Save-WOJson -Object ([ordered]@{ last = (Get-Date).AddDays(-3).ToString('s') }) -Path $f
+        Assert-True (& $h.IsDesired $null (& $h.Get $null)) 'DISM reproposé 3 jours après un passage'
+        Save-WOJson -Object ([ordered]@{ last = (Get-Date).AddDays(-40).ToString('s') }) -Path $f
+        Assert-True (-not (& $h.IsDesired $null (& $h.Get $null))) '40 jours après, DISM devrait être reproposé'
+    }
+    finally {
+        $script:WO.Root = $saved
+        Remove-Item -LiteralPath $sandbox -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 Test-Case 'Référence : un réglage illisible y reste, un réglage repassé à faire est défait' {
     $mk = { param($id, $state, $size = 0) [pscustomobject]@{ Tweak = [pscustomobject]@{ id = $id }; State = $state; Size = [int64]$size; Items = 0 } }
     $sandbox = Join-Path $env:TEMP ('Shushwin-Test-' + [guid]::NewGuid().ToString('N'))

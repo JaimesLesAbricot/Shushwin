@@ -293,6 +293,17 @@ function Invoke-WOTweaks {
                     Save-WOState $state
                     & $h.Apply $a
                     Write-WOLog "  appliqué : $desc" OK
+                    # Nettoyage mesuré : place réellement libérée, et ce qui reste (fichiers ouverts par un logiciel).
+                    if ($before -is [hashtable] -and $before.ContainsKey('size')) {
+                        try {
+                            $after = & $h.Get $a
+                            $freed = [Math]::Max([int64]0, [int64]$before.size - [int64]$after.size)
+                            $script:WOFreed += $freed
+                            $rest = if ([int64]$after.size -ge 1MB) { " ; reste $(Format-WOSize ([int64]$after.size)) (fichiers en cours d'utilisation)" } else { '' }
+                            Write-WOLog "  libéré : $(Format-WOSize $freed)$rest" INFO
+                        }
+                        catch { }
+                    }
                     $script:WO.Stats.Applied++
                     if ($t.reboot) { $script:WO.RebootNeeded = $true }
                 }

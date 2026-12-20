@@ -145,6 +145,7 @@ function New-WOSession {
     $script:WO.BackupDir = $dir
     $script:WO.LogFile = Join-Path $dir 'journal.log'
     foreach ($k in @($script:WO.Stats.Keys)) { $script:WO.Stats[$k] = 0 }
+    $script:WOFreed = [int64]0
     $script:WO.RebootNeeded = $false
 }
 
@@ -155,6 +156,7 @@ function Show-WOStats {
     }
     else {
         Write-WOLog ("Bilan : {0} appliqué(s), {1} déjà en place ou ignoré(s), {2} échec(s), {3} refusé(s)" -f $s.Applied, $s.Skipped, $s.Failed, $s.Refused) TITLE
+        if ($script:WOFreed -gt 0) { Write-WOLog "Place libérée par les nettoyages : $(Format-WOSize $script:WOFreed)" OK }
     }
     Write-WOLog "Journal : $($script:WO.LogFile)" INFO
 }
@@ -170,7 +172,10 @@ function Start-WORun {
     param([object[]]$Tweaks, [bool]$Simulate, [switch]$FromMenu)
     if ($Tweaks.Count -eq 0) { Write-Host '  Aucun réglage sélectionné.' -ForegroundColor Yellow; return }
     $script:WO.DryRun = $Simulate
-    New-WOSession $(if ($Simulate) { 'simulation' } else { 'application' })
+    # Que des nettoyages : rien à annuler, donc ni point de restauration, ni sauvegarde, ni Rollback.ps1,
+    # et un dossier « nettoyage » (journal seul) qui n'encombre pas l'écran d'annulation.
+    $cleanOnly = -not @($Tweaks | Where-Object { -not (Test-WOCleanupTweak $_) }).Count
+    New-WOSession $(if ($Simulate) { 'simulation' } elseif ($cleanOnly) { 'nettoyage' } else { 'application' })
     Write-WOLog "Shushwin - $(Get-Date -Format 'yyyy-MM-dd HH:mm')" TITLE -FileOnly:$FromMenu
     Show-WOSystemSummary -FileOnly:$FromMenu
     Write-WOLog 'Garde-fous :' TITLE -FileOnly:$FromMenu
@@ -181,6 +186,8 @@ function Start-WORun {
     if (-not $Simulate) {
         if (-not $script:WOSys.IsAdmin) { Write-WOLog 'Application impossible sans droits administrateur.' ERR; return }
         if (-not $FromMenu -and -not (Confirm-WO "Appliquer $($Tweaks.Count) réglage(s) sur ce PC")) { Write-WOLog 'Annulé par l''utilisateur.' WARN; return }
+    }
+    if (-not $Simulate -and -not $cleanOnly) {
         if (-not $NoRestorePoint) {
             if (-not (New-WORestorePoint)) {
                 if (-not (Confirm-WO 'Continuer sans point de restauration (la sauvegarde fine reste active)')) { Write-WOLog 'Arrêt : pas de point de restauration.' WARN; return }
@@ -194,7 +201,10 @@ function Start-WORun {
     finally { Dismount-WODefaultHive }
 
     Show-WOStats
-    if (-not $Simulate) {
+    if (-not $Simulate -and $cleanOnly) {
+        if ($script:WO.Stats.Applied -gt 0) { Write-WOLog 'Nettoyage terminé : rien à annuler ni à redémarrer.' INFO }
+    }
+    elseif (-not $Simulate) {
         if ($script:WO.Stats.Applied -gt 0) {
             Write-WOLog "Pour tout annuler : $(Join-Path $script:WO.BackupDir 'Rollback.ps1')" INFO
             Write-WOLog 'Déconnecte-toi ou redémarre pour que tous les réglages prennent effet.' WARN
