@@ -97,13 +97,13 @@ Dans un profil, le bilan montre ce qui est en place et ce qui reste : `A` appliq
 
 ## 🧩 Ce qui est optimisé
 
-102 réglages répartis en 13 modules. 🟢 **vert** : sans risque connu · 🟠 **orange** : contrepartie à connaître, expliquée dans le bilan.
+100 réglages répartis en 13 modules. 🟢 **vert** : sans risque connu · 🟠 **orange** : contrepartie à connaître, expliquée dans le bilan.
 
 | Module | Contenu | 🟢 | 🟠 |
 |---|---|:---:|:---:|
 | `PRIV` | Vie privée et télémétrie | 12 | 3 |
 | `IA` | IA, pubs et suggestions (Copilot, Recall, Widgets…) | 11 | 1 |
-| `APP` | Applis préinstallées, Xbox, Edge et OneDrive | 5 | 4 |
+| `APP` | Applis préinstallées, Xbox, Edge et OneDrive (Gaming Services et Minecraft gardés) | 4 | 3 |
 | `SVC` | Services et tâches planifiées | 10 | 1 |
 | `WU` | Windows Update | 4 | 2 |
 | `PERF` | Performance et jeu | 16 | 2 |

@@ -18,16 +18,13 @@
     },
     {
       "id": "APP-02", "title": "Applis Xbox et Game Bar", "risk": "orange", "reversible": "partiel",
+      "note": "garde Gaming Services, Xbox TCUI et Xbox Identity Provider : Minecraft Bedrock et son launcher en ont besoin",
       "actions": [
         { "type": "appx", "names": [
           "Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.XboxGamingOverlay", "Microsoft.XboxGameOverlay",
-          "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI"
+          "Microsoft.XboxSpeechToTextOverlay"
         ] }
       ]
-    },
-    {
-      "id": "APP-03", "title": "Gaming Services retiré", "risk": "orange", "reversible": "partiel",
-      "actions": [ { "type": "appx", "names": [ "Microsoft.GamingServices" ] } ]
     },
     {
       "id": "APP-04", "title": "Capture Game Bar coupée et popups ms-gamingoverlay neutralisés", "risk": "vert", "reversible": "oui",
@@ -42,10 +39,6 @@
           "values": [ { "name": "(default)", "value": "URL:ms-gamebar" }, { "name": "URL Protocol", "value": "" }, { "name": "NoOpenWith", "value": "" } ] },
         { "type": "registry", "path": "HKCU:\\Software\\Classes\\ms-gamebar\\shell\\open\\command", "name": "(default)", "kind": "ExpandString", "value": "%SystemRoot%\\System32\\systray.exe" }
       ]
-    },
-    {
-      "id": "APP-05", "title": "Tâche XblGameSaveTask désactivée", "risk": "vert", "reversible": "oui",
-      "actions": [ { "type": "task", "path": "\\Microsoft\\XblGameSave\\", "names": [ "XblGameSaveTask" ] } ]
     },
     {
       "id": "APP-06", "title": "Edge désinstallé (méthode officielle EEE)", "risk": "orange", "reversible": "partiel",

@@ -97,7 +97,8 @@ $script:WOProtectedServices = @(
     'Winmgmt', 'Schedule', 'gpsvc', 'HvHost', 'vmcompute', 'WinDefend', 'SecurityHealthService',
     'EventLog', 'RpcSs', 'DcomLaunch', 'TrustedInstaller', 'msiserver', 'Dnscache', 'Dhcp', 'nsi'
 )
-$script:WOProtectedServicePatterns = @('FACEIT*', 'vmms', 'vmic*', 'WSLService', 'LxssManager')
+# Xbox et Gaming Services : Minecraft Bedrock et son launcher en dépendent (incident du 2026-12-20).
+$script:WOProtectedServicePatterns = @('FACEIT*', 'vmms', 'vmic*', 'WSLService', 'LxssManager', 'GamingServices*', 'XblGameSave', 'XboxNetApiSvc')
 
 $script:WOProtectedAppx = @(
     'Microsoft.VCLibs*', 'Microsoft.UI.Xaml*', 'Microsoft.NET.Native*', 'Microsoft.WindowsAppRuntime*',
@@ -108,7 +109,8 @@ $script:WOProtectedAppx = @(
     'Microsoft.XboxIdentityProvider', 'Microsoft.HEVCVideoExtension*', 'Microsoft.HEIFImageExtension',
     'Microsoft.VP9VideoExtensions', 'Microsoft.WebpImageExtension', 'Microsoft.AV1VideoExtension',
     'Microsoft.WebMediaExtensions', 'Microsoft.RawImageExtension', 'Microsoft.Windows.Search',
-    'Microsoft.WindowsTerminal', 'Microsoft.GameInput*', 'Microsoft.Services.Store.Engagement'
+    'Microsoft.WindowsTerminal', 'Microsoft.GameInput*', 'Microsoft.Services.Store.Engagement',
+    'Microsoft.GamingServices', 'Microsoft.Xbox.TCUI', 'Microsoft.MinecraftUWP', 'Microsoft.4297127D64EC6'
 )
 
 $script:WOProtectedRegistry = @(
