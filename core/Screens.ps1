@@ -25,7 +25,10 @@ function Write-WOTweakLine {
     $w = Get-WOWidth
     $detail = if (Test-WOCleanupTweak $t) { Get-WOCleanupGain $Status }
               elseif ($Status.State -eq 'unknown') { (T 'à lire en admin') } elseif ($Status.Pending -eq 1) { (T '1 changement') } else { (T '{0} changements' $Status.Pending) }
-    $titleW = $w - 2 - 10 - 10 - 14
+    # Colonne de détail de largeur fixe pour toutes les lignes (pastilles alignées), assez large pour
+    # « à lire en admin » dans la langue affichée (« admin read needed » en anglais) : jamais de débordement.
+    $detailW = [Math]::Max(14, (T 'à lire en admin').Length)
+    $titleW = $w - 2 - 10 - 10 - $detailW
     $pill = Ink (' ' + (T $t.risk).ToUpper()).PadRight(8) 'ink!' $script:WORiskInk[$t.risk]
     Write-Host ('  ' + (Ink '◆ ' 'todo') + (Ink $t.id.PadRight(10) 'todo!') + (Ink (Format-WOFit $t.title $titleW) 'text') + $pill + '  ' + (Ink $detail $(if ($Status.State -eq 'unknown') { 'warn' } else { 'dim' })))
     if ($t.note) { Write-Host ('              ' + (Ink '└ ' 'faint') + (Ink (Format-WOFit $t.note ($w - 16)).TrimEnd() 'dim')) }
@@ -49,7 +52,8 @@ function Invoke-WOPlan {
             foreach ($st in $todo) { Write-WOTweakLine $st }
             if ($unknown.Count -and -not $script:WOSys.IsAdmin) {
                 Write-Host ''
-                Write-Host ('  ' + (Ink '▲ ' 'warn') + (Ink ((T '{0} élément(s) « à lire en admin » : Windows ne les laisse pas lire sans droits ; contrôlés à l''application, sautés si déjà en place.') -f $unknown.Count) 'dim'))
+                $lines = (Split-WOWrap ((T '{0} élément(s) « à lire en admin » : Windows ne les laisse pas lire sans droits ; contrôlés à l''application, sautés si déjà en place.') -f $unknown.Count) ($w - 2))
+                for ($j = 0; $j -lt $lines.Count; $j++) { Write-Host ('  ' + $(if ($j) { '  ' } else { (Ink '▲ ' 'warn') }) + (Ink $lines[$j] 'dim')) }
             }
         }
         else {

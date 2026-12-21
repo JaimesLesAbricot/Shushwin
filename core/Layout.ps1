@@ -62,6 +62,11 @@ function Write-WOActions {
 
 function Write-WOAction {
     param([string]$Key, [string]$Label, [string]$Hint = '', $Bg = 'violet')
+    # Description coupée à la largeur de la fenêtre (3 + badge 3 + 2 + libellé 24 = 32 colonnes avant) :
+    # sinon la fin passe seule à la ligne suivante.
+    $max = 0
+    try { $max = $Host.UI.RawUI.WindowSize.Width - 33 } catch { }
+    if ($max -gt 10 -and $Hint.Length -gt $max) { $Hint = $Hint.Substring(0, $max - 1) + '…' }
     Write-Host ('   ' + (Get-WOBadge $Key $Bg) + '  ' + (Ink $Label.PadRight(24) 'text!') + (Ink $Hint 'dim'))
 }
 
