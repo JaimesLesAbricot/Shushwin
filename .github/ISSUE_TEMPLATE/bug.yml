@@ -12,7 +12,7 @@ body:
     attributes:
       label: Shushwin version / Version de Shushwin
       description: VERSION file or menu title / fichier VERSION ou titre du menu
-      placeholder: "1.2.1"
+      placeholder: "x.y.z"
     validations:
       required: true
   - type: input
