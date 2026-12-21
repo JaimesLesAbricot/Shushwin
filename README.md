@@ -10,7 +10,7 @@ For a gaming PC (FACEIT, Vanguard: nothing the anti-cheat requires is ever touch
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
 ![Anti-cheat requirements kept](https://img.shields.io/badge/anti--cheat-requirements%20kept-FF5500?style=for-the-badge)
-![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-C792EA?style=for-the-badge)
+![Version 1.2.2](https://img.shields.io/badge/version-1.2.2-C792EA?style=for-the-badge)
 ![License MIT](https://img.shields.io/badge/license-MIT-2EA44F?style=for-the-badge)
 
 [Install](#installation) · [The menu](#menu) · [What gets optimized](#settings) · [Safety](#safety) · [Tests](#tests) · [Command line](#cli)

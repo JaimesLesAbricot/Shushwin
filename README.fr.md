@@ -10,7 +10,7 @@ Pour un PC de jeu (FACEIT, Vanguard : rien de ce que l'anti-triche exige n'est t
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
 ![Exigences anti-triche gardées](https://img.shields.io/badge/anti--triche-exigences%20gard%C3%A9es-FF5500?style=for-the-badge)
-![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-C792EA?style=for-the-badge)
+![Version 1.2.2](https://img.shields.io/badge/version-1.2.2-C792EA?style=for-the-badge)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-2EA44F?style=for-the-badge)
 
 [Installer](#installation) · [Le menu](#menu) · [Ce qui est optimisé](#reglages) · [Sécurité](#securite) · [Tests](#tests) · [Ligne de commande](#cli)
