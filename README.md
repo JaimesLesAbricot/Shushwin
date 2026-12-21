@@ -264,6 +264,10 @@ Shushwin is an independent project, **not affiliated with or endorsed by** FACEI
 
 To report a security issue, see [SECURITY.md](SECURITY.md).
 
+## 🤝 Contributions
+
+This is a personal project: **pull requests are not accepted** and will be closed without review. Bug reports and hardware feedback are welcome in the [issues](https://github.com/JaimesLesAbricot/Shushwin/issues/new/choose). Under the MIT license, you are free to fork it and adapt it for yourself.
+
 ## 🙏 Credits
 
 Some settings (`PERF-14` to `PERF-18`, `UI-11`, `UI-12`, `SEC-01`) come from the green tweaks of [AtlasOS](https://github.com/Atlas-OS/Atlas), reviewed one by one.

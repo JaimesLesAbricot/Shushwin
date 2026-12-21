@@ -276,6 +276,10 @@ Shushwin est un projet indépendant, **ni affilié ni approuvé** par FACEIT, Ri
 
 Pour signaler un problème de sécurité, voir [SECURITY.md](SECURITY.md).
 
+## 🤝 Contributions
+
+C'est un projet personnel : **les pull requests ne sont pas acceptées** et seront fermées sans relecture. Les signalements de bugs et les retours matériel sont bienvenus dans les [issues](https://github.com/JaimesLesAbricot/Shushwin/issues/new/choose). Grâce à la licence MIT, tu es libre de le copier (fork) et de l'adapter pour toi.
+
 ## 🙏 Crédits
 
 Quelques réglages (`PERF-14` à `PERF-18`, `UI-11`, `UI-12`, `SEC-01`) viennent des réglages verts d'[AtlasOS](https://github.com/Atlas-OS/Atlas), repris un par un.
