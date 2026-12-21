@@ -35,6 +35,33 @@ For a gaming PC (FACEIT, Vanguard: nothing the anti-cheat requires is ever touch
 
 ---
 
+## 📸 Preview
+
+<p align="center">
+  <img src=".github/screenshots/accueil.png" alt="Menu home: machine, anti-cheat guard rails, profiles and tools" width="720">
+</p>
+
+<sub>Shown in French: the menu follows the Windows language (English on an English Windows, key `L` to switch).</sub>
+
+<details>
+<summary>More screenshots: profile summary, check, report</summary>
+
+**Full profile summary**: what is in place, what is left, the risk of each setting.
+
+<img src=".github/screenshots/bilan.png" alt="Full profile summary" width="720">
+
+**Check (key V)**: what Windows undid, what needs an admin read, possible cleanups.
+
+<img src=".github/screenshots/verification.png" alt="Check screen" width="720">
+
+**End of the report (key 4)**: gaming tips and points to watch.
+
+<img src=".github/screenshots/rapport-bilan.png" alt="End of the report" width="720">
+
+</details>
+
+---
+
 <a id="installation"></a>
 
 ## 📦 Install

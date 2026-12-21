@@ -36,6 +36,31 @@ Pour un PC de jeu (FACEIT, Vanguard : rien de ce que l'anti-triche exige n'est t
 
 ---
 
+## 📸 Aperçu
+
+<p align="center">
+  <img src=".github/screenshots/accueil.png" alt="Accueil du menu : machine, garde-fous anti-triche, profils et outils" width="720">
+</p>
+
+<details>
+<summary>Plus de captures : bilan d'un profil, vérification, rapport</summary>
+
+**Bilan du profil Complet** : ce qui est en place, ce qui reste, le risque de chaque réglage.
+
+<img src=".github/screenshots/bilan.png" alt="Bilan du profil Complet" width="720">
+
+**Vérification (touche V)** : ce que Windows a défait, ce qui se lit en admin, les nettoyages possibles.
+
+<img src=".github/screenshots/verification.png" alt="Écran de vérification" width="720">
+
+**Fin du rapport (touche 4)** : conseils de jeu et points à surveiller.
+
+<img src=".github/screenshots/rapport-bilan.png" alt="Fin du rapport" width="720">
+
+</details>
+
+---
+
 <a id="installation"></a>
 
 ## 📦 Installation
