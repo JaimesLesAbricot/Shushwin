@@ -1,0 +1,46 @@
+name: "🖥️ Hardware feedback / Retour matériel"
+description: Shushwin on your PC (works, false alert, missing support) / Shushwin sur ton PC (marche, fausse alerte, matériel non pris en charge)
+labels: ["hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Shushwin has mostly been tested on one AMD PC: any feedback on other hardware helps.
+        Shushwin a surtout été testé sur un PC AMD : tout retour sur d'autres machines aide.
+  - type: input
+    id: version
+    attributes:
+      label: Shushwin version / Version de Shushwin
+      placeholder: "1.2.1"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: CPU, GPU, motherboard or laptop model / Processeur, carte graphique, carte mère ou modèle de portable
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result / Résultat
+      options:
+        - Everything works / Tout marche
+        - False alert in the report / Fausse alerte dans le rapport
+        - A setting failed or does nothing / Un réglage échoue ou ne fait rien
+        - Something broke after applying / Quelque chose a cassé après l'application
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details / Détails
+      description: Settings involved (ids like PERF-13), anti-cheat tested (FACEIT, Vanguard)… / Réglages concernés (identifiants comme PERF-13), anti-triche testé…
+  - type: textarea
+    id: report
+    attributes:
+      label: Report / Rapport
+      description: |
+        Menu key `4`, then `H` opens the HTML report: paste the relevant lines (check them first, they can contain folder paths).
+        Touche `4` du menu, puis `H` ouvre le rapport HTML : colle les lignes utiles (relis-les, elles peuvent contenir des chemins).
+      render: text

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "🔒 Security issue / Faille de sécurité"
+    url: https://github.com/JaimesLesAbricot/Shushwin/security/advisories/new
+    about: Private report, not public / Signalement privé, pas public

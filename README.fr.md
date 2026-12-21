@@ -9,7 +9,7 @@ Pour un PC de jeu (FACEIT, Vanguard : rien de ce que l'anti-triche exige n'est t
 
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
-![FACEIT compatible](https://img.shields.io/badge/FACEIT-compatible-FF5500?style=for-the-badge&logo=faceit&logoColor=white)
+![Exigences anti-triche gardées](https://img.shields.io/badge/anti--triche-exigences%20gard%C3%A9es-FF5500?style=for-the-badge)
 ![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-C792EA?style=for-the-badge)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-2EA44F?style=for-the-badge)
 
@@ -48,23 +48,8 @@ irm https://github.com/JaimesLesAbricot/Shushwin/releases/latest/download/get.ps
 
 Elle télécharge la dernière version dans `%LOCALAPPDATA%\Shushwin`, crée le raccourci **Shushwin** sur le Bureau (avec son icône) et ouvre le menu.
 
-> [!NOTE]
-> Tant que le dépôt est **privé**, cette commande ne fonctionne pas encore : utilise celle ci-dessous.
-
-<details>
-<summary>🔒 Dépôt privé : installation avec GitHub CLI</summary>
-
-```powershell
-winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements; $env:Path += ";$env:ProgramFiles\GitHub CLI"; gh auth status *>$null; if ($LASTEXITCODE -ne 0) { gh auth login --hostname github.com --git-protocol https --web }; gh release download --repo JaimesLesAbricot/Shushwin --pattern install.ps1 --dir $env:TEMP --clobber; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install.ps1"
-```
-
-| Étape | Ce qui se passe |
-|:---:|---|
-| 1 | Installe GitHub CLI s'il manque (Windows peut demander l'accord administrateur). |
-| 2 | Si tu n'es pas connecté : un code `XXXX-XXXX` s'affiche dans la console, le navigateur s'ouvre, colle le code et valide. |
-| 3 | Télécharge la dernière Release dans `%LOCALAPPDATA%\Shushwin`, crée le raccourci et ouvre le menu. |
-
-</details>
+> [!TIP]
+> Tu préfères lire avant de lancer ? Télécharge `install.ps1` depuis la [dernière Release](https://github.com/JaimesLesAbricot/Shushwin/releases/latest), lis-le, puis lance `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
 
 ### 🎒 Version portable
 
@@ -255,6 +240,20 @@ Shushwin/
 
 > [!WARNING]
 > Les fichiers `.ps1` doivent rester en **UTF-8 avec BOM**, sinon les accents cassent sous PowerShell 5.1. Le `.gitattributes` fait garder à git chaque fichier octet pour octet.
+
+---
+
+## ⚠️ Avertissement
+
+Shushwin modifie des réglages du système. Chaque application crée un point de restauration et un `Rollback.ps1`, et tout peut être simulé avant, mais **tu l'utilises à tes risques** : il est fourni tel quel, sans garantie (voir la [licence](LICENSE)). Il a surtout été testé sur un PC (AMD Ryzen, Radeon) ; Intel et NVIDIA sont couverts par des tests simulés. Les retours sur d'autres machines sont bienvenus dans les [issues](https://github.com/JaimesLesAbricot/Shushwin/issues).
+
+Shushwin est un projet indépendant, **ni affilié ni approuvé** par FACEIT, Riot Games (Vanguard), Valve, Microsoft, AMD, NVIDIA ou Intel. Leurs noms ne servent qu'à décrire la compatibilité.
+
+Pour signaler un problème de sécurité, voir [SECURITY.md](SECURITY.md).
+
+## 🙏 Crédits
+
+Quelques réglages (`PERF-14` à `PERF-18`, `UI-11`, `UI-12`, `SEC-01`) viennent des réglages verts d'[AtlasOS](https://github.com/Atlas-OS/Atlas), repris un par un.
 
 ---
 

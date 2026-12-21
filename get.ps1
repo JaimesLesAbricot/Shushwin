@@ -12,7 +12,7 @@
     catch {
         Write-Host ''
         Write-Host '  Shushwin: download failed / telechargement impossible.' -ForegroundColor Red
-        Write-Host '  Private repository? Use the "private repository" command from the README.' -ForegroundColor Yellow
+        Write-Host '  Check the connection, or get Shushwin.zip from https://github.com/JaimesLesAbricot/Shushwin/releases' -ForegroundColor Yellow
         Write-Host ''
         return
     }

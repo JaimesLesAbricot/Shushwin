@@ -9,7 +9,7 @@ For a gaming PC (FACEIT, Vanguard: nothing the anti-cheat requires is ever touch
 
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
-![FACEIT compatible](https://img.shields.io/badge/FACEIT-compatible-FF5500?style=for-the-badge&logo=faceit&logoColor=white)
+![Anti-cheat requirements kept](https://img.shields.io/badge/anti--cheat-requirements%20kept-FF5500?style=for-the-badge)
 ![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-C792EA?style=for-the-badge)
 ![License MIT](https://img.shields.io/badge/license-MIT-2EA44F?style=for-the-badge)
 
@@ -47,23 +47,8 @@ irm https://github.com/JaimesLesAbricot/Shushwin/releases/latest/download/get.ps
 
 It downloads the latest version to `%LOCALAPPDATA%\Shushwin`, creates the **Shushwin** desktop shortcut (with its icon) and opens the menu.
 
-> [!NOTE]
-> While the repository is **private**, this command does not work yet: use the one below.
-
-<details>
-<summary>🔒 Private repository: install with GitHub CLI</summary>
-
-```powershell
-winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements; $env:Path += ";$env:ProgramFiles\GitHub CLI"; gh auth status *>$null; if ($LASTEXITCODE -ne 0) { gh auth login --hostname github.com --git-protocol https --web }; gh release download --repo JaimesLesAbricot/Shushwin --pattern install.ps1 --dir $env:TEMP --clobber; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install.ps1"
-```
-
-| Step | What happens |
-|:---:|---|
-| 1 | Installs GitHub CLI if missing (Windows may ask for administrator consent). |
-| 2 | If you are not signed in: an `XXXX-XXXX` code appears in the console, the browser opens, paste the code and confirm. |
-| 3 | Downloads the latest Release to `%LOCALAPPDATA%\Shushwin`, creates the shortcut and opens the menu. |
-
-</details>
+> [!TIP]
+> Prefer to read before running? Download `install.ps1` from the [latest Release](https://github.com/JaimesLesAbricot/Shushwin/releases/latest), read it, then run `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
 
 ### 🎒 Portable version
 
@@ -243,6 +228,20 @@ Shushwin/
 
 > [!WARNING]
 > `.ps1` files must stay **UTF-8 with BOM**, otherwise accents break under PowerShell 5.1. `.gitattributes` makes git keep every file byte for byte.
+
+---
+
+## ⚠️ Disclaimer
+
+Shushwin changes system settings. Every application creates a restore point and a `Rollback.ps1`, and everything can be simulated first, but **use it at your own risk**: it is provided as is, without warranty (see the [license](LICENSE)). It has mostly been tested on one PC (AMD Ryzen, Radeon); Intel and NVIDIA support is covered by simulated tests. Feedback on other hardware is welcome in the [issues](https://github.com/JaimesLesAbricot/Shushwin/issues).
+
+Shushwin is an independent project, **not affiliated with or endorsed by** FACEIT, Riot Games (Vanguard), Valve, Microsoft, AMD, NVIDIA or Intel. Names are used only to describe compatibility.
+
+To report a security issue, see [SECURITY.md](SECURITY.md).
+
+## 🙏 Credits
+
+Some settings (`PERF-14` to `PERF-18`, `UI-11`, `UI-12`, `SEC-01`) come from the green tweaks of [AtlasOS](https://github.com/Atlas-OS/Atlas), reviewed one by one.
 
 ---
 
