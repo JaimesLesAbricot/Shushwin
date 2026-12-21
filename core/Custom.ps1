@@ -549,8 +549,12 @@ $script:WOCustom['ComponentCleanup'] = @{
 }
 
 $script:WOCustom['CleanShaderCache'] = @{
-    Describe  = { param($a) (T 'caches de shaders DirectX et AMD ({0})' $(Format-WOSize (Get-WOFolderSize (& $script:WOCustom['CleanShaderCache'].Paths)))) }
-    Paths     = { @('D3DSCache', 'AMD\DxCache', 'AMD\DxcCache', 'AMD\VkCache', 'NVIDIA\DXCache', 'NVIDIA\GLCache') | ForEach-Object { Join-Path $env:LOCALAPPDATA $_ } }
+    Describe  = { param($a) (T 'caches de shaders DirectX, AMD, NVIDIA et Intel ({0})' $(Format-WOSize (Get-WOFolderSize (& $script:WOCustom['CleanShaderCache'].Paths)))) }
+    # NVIDIA : DXCache et GLCache dans Local (anciens pilotes), PerDriverVersion dans LocalLow (pilotes récents).
+    Paths     = {
+        @('D3DSCache', 'AMD\DxCache', 'AMD\DxcCache', 'AMD\VkCache', 'NVIDIA\DXCache', 'NVIDIA\GLCache', 'Intel\ShaderCache') | ForEach-Object { Join-Path $env:LOCALAPPDATA $_ }
+        @('NVIDIA\PerDriverVersion\DXCache', 'NVIDIA\PerDriverVersion\GLCache') | ForEach-Object { Join-Path $env:USERPROFILE "AppData\LocalLow\$_" }
+    }
     Get       = { param($a) return @{ size = (Get-WOFolderSize (& $script:WOCustom['CleanShaderCache'].Paths)) } }
     IsDesired = { param($a, $s) return ($s.size -lt 1MB) }
     Apply     = {

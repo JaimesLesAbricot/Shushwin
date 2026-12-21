@@ -275,6 +275,75 @@ Test-Case 'Les garde-fous refusent VBS, Secure Boot, FACEIT et Defender' {
     Assert-Empty ($probes | Where-Object { -not (Test-WOForbidden $_) } | ForEach-Object { "$($_.type) $($_.path)$($_.name) accepté" }) 'garde-fous inopérants :'
 }
 
+# ---------------------------------------------------------------- Autres matériels (simulés)
+
+Group-Tests 'Autres matériels (Intel, NVIDIA, DDR4, simulés)'
+
+# Machine fictive Intel + NVIDIA : processeur Intel avec iGPU, carte NVIDIA, PC fixe, CS2 installé.
+function New-TestSys([hashtable]$Over) {
+    $s = [ordered]@{ CpuVendor = 'Intel'; IsX3D = $false; Cores = 8; IsLaptop = $false; HasNvidia = $true; HasAmdGpu = $false; HasIntelGpu = $true
+        GpuCount = 2; Cs2Exe = 'E:\cs2.exe'; BiosVersion = '1.0'; BiosDate = (Get-Date); IsInsider = $false; IsEEA = $true; HasPhysicalPrinter = $false }
+    foreach ($k in $Over.Keys) { $s[$k] = $Over[$k] }
+    return [pscustomobject]$s
+}
+function Invoke-TestReport([string]$Name, $Sys) {
+    $saved = $script:WOSys
+    $script:WOSys = $Sys
+    $script:WOReportRows = New-Object System.Collections.ArrayList
+    try { & $script:WOCustom[$Name].Report ([pscustomobject]@{ name = $Name }); return @($script:WOReportRows | ForEach-Object { "$($_.Label) $($_.Value) $($_.Advice)" }) }
+    finally { $script:WOReportRows = $null; $script:WOSys = $saved }
+}
+
+Test-Case 'Cartes graphiques reconnues par l''identifiant PCI, même sans pilote' {
+    $nvNoDriver = [pscustomobject]@{ Name = 'Carte graphique de base Microsoft'; AdapterCompatibility = '(Cartes vidéo standard)'; PNPDeviceID = 'PCI\VEN_10DE&DEV_2786&SUBSYS_00000000&REV_A1\4&1' }
+    $intel = [pscustomobject]@{ Name = 'Intel(R) UHD Graphics 770'; AdapterCompatibility = 'Intel Corporation'; PNPDeviceID = 'PCI\VEN_8086&DEV_4680&SUBSYS_00000000&REV_0C\3&1' }
+    $f = Get-WOGpuFlags @($nvNoDriver, $intel)
+    Assert-True ($f.Nvidia -and $f.Intel -and -not $f.Amd) "NVIDIA sans pilote + Intel : $($f | ConvertTo-Json -Compress)"
+    $amd = Get-WOGpuFlags @([pscustomobject]@{ Name = 'AMD Radeon RX 7800 XT'; AdapterCompatibility = 'Advanced Micro Devices, Inc.'; PNPDeviceID = 'PCI\VEN_1002&DEV_747E' })
+    Assert-True ($amd.Amd -and -not $amd.Nvidia -and -not $amd.Intel) 'carte AMD seule mal reconnue'
+}
+
+Test-Case 'Mémoire : EXPO pour AMD DDR5, XMP pour Intel, DDR4 à 3200 sans alerte' {
+    $cases = @(
+        @(34, 4800, 'Intel', $false, 'XMP'), @(34, 6000, 'Intel', $false, $null), @(26, 2133, 'Intel', $false, 'XMP'), @(26, 3200, 'Intel', $false, $null),
+        @(34, 4800, 'AMD', $false, 'EXPO'), @(34, 5600, 'AMD', $false, $null), @(26, 3200, 'AMD', $false, $null), @(26, 2400, 'AMD', $false, 'XMP (DOCP)'),
+        @(34, 4800, 'Intel', $true, $null), @(0, 4800, 'Intel', $false, 'XMP'), @(0, 3200, 'AMD', $false, $null)
+    )
+    Assert-Empty ($cases | ForEach-Object {
+            $r = Get-WOMemoryAdvice $_[0] $_[1] $_[2] $_[3]
+            $got = if ($r) { $r.Profile } else { $null }
+            if ($got -ne $_[4]) { "type $($_[0]) à $($_[1]) MT/s, $($_[2]), portable=$($_[3]) : attendu « $($_[4]) », obtenu « $got »" }
+        }) 'conseils mémoire faux :'
+}
+
+Test-Case 'Intel + NVIDIA : BIOS, IOMMU et conseils sans rien de propre à AMD' {
+    Assert-True ((Get-WOIommuName 'Intel') -eq 'VT-d') 'Intel : VT-d attendu'
+    Assert-True ((Get-WOIommuName 'AMD') -eq 'IOMMU') 'AMD : IOMMU attendu'
+    $sys = New-TestSys @{}
+    $rows = @(Invoke-TestReport 'ReportBios' $sys) + @(Invoke-TestReport 'ReportCs2Advice' $sys)
+    Assert-True (@($rows | Where-Object { $_ -match 'VT-d' }).Count -gt 0) 'conseil BIOS Intel absent'
+    Assert-True (@($rows | Where-Object { $_ -match 'Reflex' }).Count -gt 0) 'conseil NVIDIA Reflex absent'
+    Assert-Empty ($rows | Where-Object { $_ -match 'AMD|Adrenalin|EXPO|SVM|Anti-Lag' }) 'conseils AMD sur un PC Intel + NVIDIA :'
+    $tools = Get-WOGpuTools $sys
+    Assert-True ($tools -match 'NVIDIA' -and $tools -notmatch 'Adrenalin') "outils GPU : $tools"
+    Assert-True ((Invoke-TestReport 'ReportBios' (New-TestSys @{ IsLaptop = $true })) -notmatch 'VT-d') 'conseil BIOS sur un portable'
+}
+
+Test-Case 'Intel + NVIDIA : iGPU Intel sans alerte de pilote, réglages NVIDIA et multi-GPU bien ciblés' {
+    Assert-Empty (@('Intel(R) UHD Graphics 770', 'Intel(R) Iris(R) Xe Graphics', 'Intel(R) Graphics', 'Intel(R) Arc(TM) Graphics', 'AMD Radeon(TM) Graphics') | Where-Object { -not (Test-WOIntegratedGpu $_) }) 'iGPU non reconnus :'
+    Assert-Empty (@('NVIDIA GeForce RTX 4070', 'Intel(R) Arc(TM) A770 Graphics', 'AMD Radeon RX 7800 XT') | Where-Object { Test-WOIntegratedGpu $_ }) 'cartes dédiées prises pour des iGPU :'
+    $saved = $script:WOSys
+    try {
+        $script:WOSys = New-TestSys @{}
+        $byId = @{}; foreach ($c in $catalog) { $byId[$c.Tweak.id] = $c.Tweak }
+        $ok = { param($id) @(@($byId[$id].when) | Where-Object { $_ -and -not (Test-WOCondition $_) }).Count -eq 0 }
+        Assert-True (-not (& $ok 'TIER-01')) 'TIER-01 retirerait le panneau NVIDIA alors qu''une carte NVIDIA est là'
+        Assert-True (& $ok 'PERF-04') 'PERF-04 (préférence GPU de CS2) devrait viser iGPU Intel + NVIDIA'
+        Assert-True (& $ok 'PERF-13') 'PERF-13 devrait s''appliquer à un PC fixe'
+    }
+    finally { $script:WOSys = $saved }
+}
+
 # ---------------------------------------------------------------- Lecture rapide de l'état
 
 Group-Tests 'Lecture de l''état'

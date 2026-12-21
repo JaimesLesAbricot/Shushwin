@@ -5,6 +5,48 @@
 # Chaque rapport produit des lignes « libellé / valeur / état / conseil » avec Write-WOItem :
 # l'écran Rapport les met en page ; ailleurs (application d'un profil) elles passent par le journal.
 
+function Get-WOMemoryAdvice {
+    # Mémoire restée à la vitesse de base JEDEC : profil EXPO (AMD, DDR5) ou XMP (Intel, DDR4) sans doute coupé.
+    # SMBIOSMemoryType : 26 = DDR4, 34 = DDR5 ; inconnu : déduit de la vitesse. Portables exclus (mémoire
+    # souvent soudée, sans profil). Renvoie $null si rien à signaler.
+    param([int]$Type, [int]$Speed, [string]$CpuVendor, [bool]$IsLaptop)
+    if ($IsLaptop -or $Speed -le 0) { return $null }
+    $ddr = switch ($Type) { 34 { 'DDR5' } 26 { 'DDR4' } default { if ($Speed -gt 3600) { 'DDR5' } else { 'DDR4' } } }
+    $base = if ($ddr -eq 'DDR5') { 4800 } else { 2666 }
+    if ($Speed -gt $base) { return $null }
+    $xmp = if ($CpuVendor -eq 'AMD' -and $ddr -eq 'DDR5') { 'EXPO' } elseif ($CpuVendor -eq 'AMD') { 'XMP (DOCP)' } elseif ($CpuVendor -eq 'Intel') { 'XMP' } else { 'EXPO / XMP' }
+    return @{ Ddr = $ddr; Profile = $xmp }
+}
+
+function Get-WOBiosAdvice {
+    # Réglages BIOS conseillés pour un PC fixe, selon le processeur ; $null pour un portable.
+    param([string]$CpuVendor, [bool]$IsLaptop)
+    if ($IsLaptop) { return $null }
+    switch ($CpuVendor) {
+        'AMD' { return (T 'EXPO · Above 4G + Resizable BAR · SVM + IOMMU (FACEIT) · iGPU coupé si aucun écran dessus') }
+        'Intel' { return (T 'XMP · Above 4G + Resizable BAR · VT-x + VT-d (FACEIT)') }
+        default { return $null }
+    }
+}
+
+function Test-WOIntegratedGpu {
+    # Puce graphique intégrée au processeur : son pilote vient souvent du fabricant du PC ou de Windows Update,
+    # un pilote ancien n'y est pas un problème.
+    param([string]$Name)
+    return ($Name -match 'Radeon\(TM\)( \d+M)? Graphics$' -or $Name -match '^Intel.*(UHD|Iris|HD Graphics)' -or $Name -match '^Intel\(R\) (Arc\(TM\) )?Graphics$')
+}
+
+function Get-WOGpuTools {
+    # Logiciels où se règlent l'overclock ou l'undervolt de la carte graphique, selon les cartes présentes.
+    param($Sys = $script:WOSys)
+    $tools = @()
+    if ($Sys.HasAmdGpu) { $tools += 'Adrenalin' }
+    if ($Sys.HasNvidia) { $tools += 'MSI Afterburner / NVIDIA App' }
+    if ($Sys.HasIntelGpu -and -not $Sys.HasAmdGpu -and -not $Sys.HasNvidia) { $tools += 'Intel Graphics Software' }
+    if (-not $tools.Count) { $tools += (T 'logiciel du pilote') }
+    return ($tools -join ', ')
+}
+
 $script:WOCustom['ReportMachine'] = @{
     Report = {
         param($a)
@@ -20,8 +62,9 @@ $script:WOCustom['ReportMachine'] = @{
             $part = (@($mods | ForEach-Object { ([string]$_.PartNumber).Trim() } | Where-Object { $_ } | Sort-Object -Unique) -join ', ')
             $val = (T '{0} Go ({1} × {2} Go) à {3} MT/s') -f $total, $mods.Count, $gb[0], $speed
             if ($part) { $val += " · $part" }
-            if ($speed -and $speed -le 4800 -and $s.CpuVendor -eq 'AMD') {
-                Write-WOItem (T 'Mémoire') $val WARN (T 'vitesse de base DDR5 : EXPO semble désactivé dans le BIOS (gain réel en jeu, surtout sur les 1 % low)')
+            $adv = Get-WOMemoryAdvice ([int]@($mods)[0].SMBIOSMemoryType) ([int]$speed) $s.CpuVendor $s.IsLaptop
+            if ($adv) {
+                Write-WOItem (T 'Mémoire') $val WARN (T 'vitesse de base {0} : {1} semble désactivé dans le BIOS (gain réel en jeu, surtout sur les 1 % low)' $adv.Ddr $adv.Profile)
             }
             else { Write-WOItem (T 'Mémoire') $val }
         }
@@ -68,7 +111,7 @@ $script:WOCustom['ReportDrivers'] = @{
         foreach ($g in @(Get-CimInstance Win32_VideoController)) {
             $date = if ($g.DriverDate) { ([datetime]$g.DriverDate) } else { $null }
             $val = (T 'pilote {0}{1}') -f $g.DriverVersion, $(if ($date) { (T ' du ') + $date.ToString('dd/MM/yyyy') } else { '' })
-            $old = $date -and $date -lt (Get-Date).AddMonths(-6) -and $g.Name -notmatch 'Radeon\(TM\) Graphics'
+            $old = $date -and $date -lt (Get-Date).AddMonths(-6) -and -not (Test-WOIntegratedGpu $g.Name)
             Write-WOItem (($g.Name -replace '\((R|TM)\)', '') -replace '\s+', ' ').Trim() $val $(if ($old) { 'WARN' } else { 'INFO' }) $(if ($old) { (T 'pilote de plus de 6 mois : une mise à jour est conseillée') } else { '' })
         }
         foreach ($e in @(Get-WOUninstallEntry '^(AMD Software|AMD Chipset Software|NVIDIA Graphics Driver|NVIDIA App|Intel.*Graphics)')) {
@@ -80,6 +123,7 @@ $script:WOCustom['ReportDrivers'] = @{
         $links = @()
         if ($script:WOSys.CpuVendor -eq 'AMD' -or $script:WOSys.HasAmdGpu) { $links += (T 'amd.com/fr/support/download/drivers.html') }
         if ($script:WOSys.HasNvidia) { $links += 'nvidia.com/fr-fr/drivers' }
+        if ($script:WOSys.CpuVendor -eq 'Intel' -or $script:WOSys.HasIntelGpu) { $links += (T 'intel.fr/content/www/fr/fr/support/detect.html') }
         if ($links.Count) { Write-WOItem (T 'Dernières versions') ($links -join ' · ') SKIP }
     }
 }
@@ -93,9 +137,8 @@ $script:WOCustom['ReportBios'] = @{
             Write-WOItem 'BIOS' $val WARN (T 'plus d''un an : mise à jour conseillée depuis le site du fabricant de la carte mère')
         }
         else { Write-WOItem 'BIOS' $val OK }
-        if ($s.CpuVendor -eq 'AMD' -and -not $s.IsLaptop) {
-            Write-WOItem (T 'Réglages BIOS conseillés') (T 'EXPO · Above 4G + Resizable BAR · SVM + IOMMU (FACEIT) · iGPU coupé si aucun écran dessus') SKIP
-        }
+        $adv = Get-WOBiosAdvice $s.CpuVendor $s.IsLaptop
+        if ($adv) { Write-WOItem (T 'Réglages BIOS conseillés') $adv SKIP }
     }
 }
 
@@ -119,14 +162,14 @@ $script:WOCustom['ReportStability'] = @{
         param($a)
         $whea = @(Get-WOEvents 'System' @{ ProviderName = 'Microsoft-Windows-WHEA-Logger' })
         $fatal = @($whea | Where-Object { $_.Id -in 1, 18, 20, 46 })
-        Write-WOEventLine (T 'Erreurs matérielles (WHEA)') $whea (T 'souvent la RAM (EXPO) ou un undervolt trop poussé : revenir aux réglages par défaut du BIOS et retester') $(if ($whea.Count) { (T ' · {0} fatale(s)' $fatal.Count) } else { '' })
+        Write-WOEventLine (T 'Erreurs matérielles (WHEA)') $whea (T 'souvent la RAM (EXPO ou XMP) ou un undervolt trop poussé : revenir aux réglages par défaut du BIOS et retester') $(if ($whea.Count) { (T ' · {0} fatale(s)' $fatal.Count) } else { '' })
         $bsod = @(Get-WOEvents 'System' @{ ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001 })
         $codes = @($bsod | ForEach-Object { [regex]::Match($_.Message, '0x[0-9a-fA-F]{8}').Value } | Where-Object { $_ } | Sort-Object -Unique)
         Write-WOEventLine (T 'Écrans bleus') $bsod (T 'chercher le code ; minidumps dans C:\Windows\Minidump (lisibles avec WinDbg)') $(if ($codes.Count) { ' · ' + ($codes -join ', ') } else { '' })
         $kp = @(Get-WOEvents 'System' @{ ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41 })
         Write-WOEventLine (T 'Arrêts brutaux') $kp (T 'coupure de courant ou bouton maintenu ? Sinon, instabilité RAM ou CPU à surveiller')
         $tdr = @(Get-WOEvents 'System' @{ ProviderName = 'Display'; Id = 4101 })
-        Write-WOEventLine (T 'Plantages du pilote graphique') $tdr (T 'réinstaller le pilote proprement (DDU) ou retirer l''overclock/undervolt GPU dans Adrenalin')
+        Write-WOEventLine (T 'Plantages du pilote graphique') $tdr (T 'réinstaller le pilote proprement (DDU) ou retirer l''overclock/undervolt GPU ({0})' (Get-WOGpuTools))
         $cs2 = @(Get-WOEvents 'Application' @{ ProviderName = (T 'Application Error'); Id = 1000 } | Where-Object { $_.Message -match 'cs2\.exe' })
         Write-WOEventLine (T 'Plantages de CS2') $cs2 (T 'vérifier l''intégrité des fichiers dans Steam ; avec des WHEA ou des plantages GPU en plus : matériel ou pilote')
         try {

@@ -12,7 +12,7 @@
     },
     {
       "id": "DRV-03", "title": "Rapport stabilité (30 derniers jours)", "risk": "vert", "reversible": "oui",
-      "note": "erreurs matérielles WHEA, écrans bleus, arrêts brutaux, plantages du pilote graphique et de CS2 : à relancer après avoir activé EXPO",
+      "note": "erreurs matérielles WHEA, écrans bleus, arrêts brutaux, plantages du pilote graphique et de CS2 : à relancer après avoir activé EXPO ou XMP",
       "actions": [ { "type": "report", "name": "ReportStability" } ]
     },
     {

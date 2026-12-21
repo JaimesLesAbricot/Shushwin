@@ -21,6 +21,27 @@ function Get-WOSteamLibraries {
     return @($libs | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { $_.TrimEnd('\') } | Sort-Object -Unique)
 }
 
+function Get-WOGpuFlags {
+    # Fabricants des cartes graphiques. L'identifiant PCI (VEN_10DE NVIDIA, VEN_1002 AMD, VEN_8086 Intel) reste
+    # lisible sans pilote (carte vue comme « Carte graphique de base Microsoft »), le nom seul ne l'est pas.
+    param($Controllers)
+    $has = {
+        param([string]$Ven, [string]$Pattern)
+        return (@($Controllers | Where-Object { "$($_.PNPDeviceID)" -match "VEN_$Ven" -or "$($_.Name)" -match $Pattern -or "$($_.AdapterCompatibility)" -match $Pattern }).Count -gt 0)
+    }
+    return @{
+        Nvidia = (& $has '10DE' 'NVIDIA')
+        Amd    = (& $has '1002' 'AMD|Radeon|Advanced Micro Devices')
+        Intel  = (& $has '8086' '^Intel')
+    }
+}
+
+function Get-WOIommuName {
+    # Nom de l'IOMMU dans le BIOS : VT-d chez Intel, IOMMU chez AMD.
+    param([string]$CpuVendor = $script:WOSys.CpuVendor)
+    switch ($CpuVendor) { 'Intel' { return 'VT-d' } 'AMD' { return 'IOMMU' } default { return 'IOMMU / VT-d' } }
+}
+
 function Get-WOSystemInfo {
     $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
     # Propriétés ciblées : la classe complète prend environ 1 s (calcul de la charge processeur).
@@ -51,6 +72,7 @@ function Get-WOSystemInfo {
 
     $biosDate = $null
     if ($bios.ReleaseDate) { $biosDate = [datetime]$bios.ReleaseDate }
+    $gpuFlags = Get-WOGpuFlags $gpus
 
     return [pscustomobject]@{
         Build              = [int]$cv.CurrentBuildNumber
@@ -63,8 +85,9 @@ function Get-WOSystemInfo {
         Cores              = $cpu.NumberOfCores
         Gpus               = @($gpus | ForEach-Object { $_.Name })
         GpuCount           = $gpus.Count
-        HasNvidia          = (@($gpus | Where-Object { $_.Name -match 'NVIDIA' -or $_.AdapterCompatibility -match 'NVIDIA' }).Count -gt 0)
-        HasAmdGpu          = (@($gpus | Where-Object { $_.Name -match 'AMD|Radeon' }).Count -gt 0)
+        HasNvidia          = $gpuFlags.Nvidia
+        HasAmdGpu          = $gpuFlags.Amd
+        HasIntelGpu        = $gpuFlags.Intel
         IsLaptop           = $isLaptop
         RegionGeoId        = $region
         IsEEA              = ($script:WOEeaGeoIds -contains [int]$region)
@@ -186,7 +209,7 @@ function Get-WOGuardChecks {
         $dma = (@($dg.AvailableSecurityProperties) -contains 3)
         Add-Check 'vbs' (T 'VBS actif') $(if ($vbs) { 'OK' } else { 'WARN' }) $(if ($vbs) { (T 'en cours d''exécution') } else { Get-Why (T 'inactif : FACEIT peut l''exiger') (T 'inactif : protection du noyau réduite') })
         Add-Check 'hvci' (T 'Intégrité de la mémoire (HVCI)') $(if ($hvci) { 'OK' } else { 'WARN' }) $(if ($hvci) { (T 'active') } else { Get-Why (T 'inactive : FACEIT peut l''exiger') (T 'inactive : protection du noyau réduite') })
-        Add-Check 'dma' (T 'Protection DMA / IOMMU') $(if ($dma) { 'OK' } else { 'WARN' }) $(if ($dma) { (T 'disponible') } else { (T 'indisponible : activer IOMMU dans le BIOS') })
+        Add-Check 'dma' (T 'Protection DMA / IOMMU') $(if ($dma) { 'OK' } else { 'WARN' }) $(if ($dma) { (T 'disponible') } else { (T 'indisponible : activer {0} dans le BIOS' (Get-WOIommuName)) })
     }
     else { Add-Check 'vbs' (T 'VBS / HVCI') '?' (T 'Win32_DeviceGuard illisible') }
 
