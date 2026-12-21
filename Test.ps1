@@ -340,6 +340,9 @@ Test-Case 'Intel + NVIDIA : iGPU Intel sans alerte de pilote, réglages NVIDIA e
         Assert-True (-not (& $ok 'TIER-01')) 'TIER-01 retirerait le panneau NVIDIA alors qu''une carte NVIDIA est là'
         Assert-True (& $ok 'PERF-04') 'PERF-04 (préférence GPU de CS2) devrait viser iGPU Intel + NVIDIA'
         Assert-True (& $ok 'PERF-13') 'PERF-13 devrait s''appliquer à un PC fixe'
+        Assert-True (& $ok 'PERF-01') 'PERF-01 devrait s''appliquer à un PC fixe'
+        $script:WOSys = New-TestSys @{ IsLaptop = $true }
+        Assert-True (-not (& $ok 'PERF-01')) 'PERF-01 (Haute performance) ne doit pas viser un portable'
     }
     finally { $script:WOSys = $saved }
 }

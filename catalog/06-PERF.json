@@ -3,7 +3,9 @@
   "title": "Performance et jeu",
   "tweaks": [
     {
-      "id": "PERF-01", "usage": "gaming", "title": "Plan d'alimentation Haute performance", "risk": "vert", "reversible": "oui",
+      "id": "PERF-01", "usage": "gaming", "title": "Plan d'alimentation Haute performance (PC fixe)", "risk": "vert", "reversible": "oui",
+      "note": "pas sur portable : la batterie se viderait, et Windows y masque souvent ce plan",
+      "when": [ "desktop" ],
       "actions": [ { "type": "script", "name": "PowerPlanHighPerf" } ]
     },
     {
